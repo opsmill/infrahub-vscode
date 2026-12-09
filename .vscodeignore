@@ -10,6 +10,12 @@ vsc-extension-quickstart.md
 **/*.ts
 **/.vscode-test.*
 
+# The extension runs from the esbuild bundle in dist/, which also holds a
+# copy of the schema visualizer page files, so no dependency is shipped.
+node_modules/**
+out/**
+esbuild.js
+
 # Repository and development files: not part of the extension. `.claude/`
 # holds directory symlinks, which the packager in the publish workflow
 # refuses ("not a file"), so it must stay excluded.

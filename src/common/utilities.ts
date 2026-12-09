@@ -110,8 +110,17 @@ export async function runInfrahubctlInTerminal(
         // Use server address for terminal uniqueness
         const terminalName = `Infrahubctl-${selectedBranch?.serverAddress || 'default'}`;
 
-        // Reuse or create a terminal for this server
+        // Reuse the terminal for this server only while its token and address match the current settings.
+        // Terminal env is fixed at creation, so a changed setting needs a new terminal.
         let terminal = vscode.window.terminals.find(t => t.name === terminalName);
+        if (terminal) {
+            const oldEnv = (terminal.creationOptions as vscode.TerminalOptions).env ?? {};
+            const isStale = ['INFRAHUB_API_TOKEN', 'INFRAHUB_ADDRESS'].some(key => oldEnv[key] !== env[key]);
+            if (isStale) {
+                terminal.dispose();
+                terminal = undefined;
+            }
+        }
         if (!terminal) {
             const terminalOptions: vscode.TerminalOptions = {
                 env,

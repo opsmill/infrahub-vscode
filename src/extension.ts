@@ -15,6 +15,7 @@ import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
 import { executeInfrahubGraphQLQuery, checkAllSchemaFiles, loadAllSchemaFiles, checkSchemaFile, loadSchemaFile, runTransformCommand, visualizeSchemaCommand } from './common/commands';
 import { newBranchCommand, deleteBranchCommand } from './common/commands';
 import { InfrahubctlChecker } from './common/infrahubctlChecker';
+import { getServers } from './common/utilities';
 let statusBar: vscode.StatusBarItem;
 let infrahubctlStatusBar: vscode.StatusBarItem;
 let infrahubctlChecker: InfrahubctlChecker;
@@ -238,8 +239,7 @@ function updateTlsEnvironment(): void {
 }
 
 async function updateServerInfo(): Promise<void> {
-	const config = vscode.workspace.getConfiguration('infrahub-vscode');
-	const servers = config.get<InfrahubServer[]>('servers', []);
+	const servers = getServers();
 	const firstServer = servers.length > 0 ? servers[0] : null;
 	if (!firstServer || !firstServer.address) {
 		statusBar.text = 'Infrahub: No server set';

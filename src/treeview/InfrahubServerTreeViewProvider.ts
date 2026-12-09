@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
+import { getServers } from '../common/utilities';
 
 // Timeout for API calls in milliseconds
 const API_TIMEOUT_MS = 5000;
@@ -54,23 +55,13 @@ export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<I
     });
   }
 
-  private substituteVariables(value: string): string {
-    // Supports ${env:VAR_NAME}
-    return value.replace(/\$\{env:([A-Za-z0-9_]+)\}/g, (_, envVar) => {
-      return process.env[envVar] || '';
-    });
-  }
-
   private refreshServers(): void {
-    this.servers = vscode.workspace.getConfiguration().get<InfrahubServer[]>('infrahub-vscode.servers', []);
+    this.servers = getServers();
     this.clients.clear();
     for (const server of this.servers) {
-      if (typeof server.api_token === 'string') {
-        server.api_token = this.substituteVariables(server.api_token);
-      }
       // Create InfrahubClient for each server
       const options: InfrahubClientOptions = {
-        address: this.substituteVariables(server.address),
+        address: server.address,
       };
       if (server.api_token) {
         options.token = server.api_token;

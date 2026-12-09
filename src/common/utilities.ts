@@ -3,6 +3,7 @@ import { PythonExtension } from '@vscode/python-extension';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
 import * as path from 'path';
 import { InfrahubctlChecker } from './infrahubctlChecker';
+import type { InfrahubServer } from '../treeview/InfrahubServerTreeViewProvider';
 
 /**
  * Checks if a file exists at the given URI using the VS Code workspace API.
@@ -228,12 +229,30 @@ export interface ServerPromptResult {
 }
 
 /**
+ * Replaces each `${env:VAR_NAME}` in a value with that environment variable, or '' when it is not set.
+ */
+function substituteEnvVariables(value: string): string {
+    return value.replace(/\$\{env:([A-Za-z0-9_]+)\}/g, (_, envVar) => process.env[envVar] || '');
+}
+
+/**
+ * Returns the configured Infrahub servers with `${env:VAR_NAME}` resolved in `address` and `api_token`.
+ */
+export function getServers(): InfrahubServer[] {
+    const servers = vscode.workspace.getConfiguration('infrahub-vscode').get<InfrahubServer[]>('servers', []);
+    return servers.map(server => ({
+        ...server,
+        address: typeof server.address === 'string' ? substituteEnvVariables(server.address) : server.address,
+        api_token: typeof server.api_token === 'string' ? substituteEnvVariables(server.api_token) : server.api_token,
+    }));
+}
+
+/**
  * Prompts the user to select an Infrahub server from configuration.
  * Returns an InfrahubClient for the selected server along with server info.
  */
 export async function getServerPrompt(): Promise<ServerPromptResult | undefined> {
-    const config = vscode.workspace.getConfiguration('infrahub-vscode');
-    const servers = config.get<any[]>('servers', []);
+    const servers = getServers();
     if (!servers.length) {
         showError('No Infrahub servers configured.');
         return;

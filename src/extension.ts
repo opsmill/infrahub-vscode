@@ -55,10 +55,17 @@ export function activate(context: vscode.ExtensionContext) {
 	const InfrahubServerTreeView = new InfrahubServerTreeViewProvider(context);
 	const InfrahubYamlTreeViewProvider = new infrahubTreeViewProvider(context);
 	const InfrahubSchemaTreeViewProvider = new InfrahubSchemaProvider(context);
-	vscode.window.registerTreeDataProvider('infrahubServerTreeView', InfrahubServerTreeView);
+	const serverTreeView = vscode.window.createTreeView('infrahubServerTreeView', { treeDataProvider: InfrahubServerTreeView });
+	context.subscriptions.push(serverTreeView);
 	vscode.window.registerTreeDataProvider('infrahubYamlTreeView', InfrahubYamlTreeViewProvider);
 	vscode.window.registerTreeDataProvider('infrahubSchemaTreeView', InfrahubSchemaTreeViewProvider);
-	setInterval(() => InfrahubServerTreeView.refresh(), 10000);
+	// Only poll the servers while the Infrahub Servers view is visible
+	const serverTreeTimer = setInterval(() => {
+		if (serverTreeView.visible) {
+			InfrahubServerTreeView.refresh();
+		}
+	}, 10000);
+	context.subscriptions.push({ dispose: () => clearInterval(serverTreeTimer) });
 
 	// ===============================================
 	// Register custom commands
@@ -185,14 +192,17 @@ export function activate(context: vscode.ExtensionContext) {
 	statusBar.text = 'Infrahub';
 	statusBar.tooltip = 'Infrahub Server';
 	statusBar.show();
-	setInterval(() => updateServerInfo(), 10000);
+	context.subscriptions.push(statusBar);
+	const serverInfoTimer = setInterval(() => updateServerInfo(), 10000);
+	context.subscriptions.push({ dispose: () => clearInterval(serverInfoTimer) });
 
 	// Create infrahubctl status bar
 	infrahubctlStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
 	context.subscriptions.push(infrahubctlStatusBar);
 	updateInfrahubctlStatus();
-	// Re-check infrahubctl status every 10 seconds (aligns with cache duration)
-	setInterval(() => updateInfrahubctlStatus(), 10000);
+	// Re-check infrahubctl status every 30 seconds (matches the checker's cache duration)
+	const infrahubctlTimer = setInterval(() => updateInfrahubctlStatus(), 30000);
+	context.subscriptions.push({ dispose: () => clearInterval(infrahubctlTimer) });
 }
 
 async function updateServerInfo(): Promise<void> {

@@ -25,7 +25,7 @@ Server (online/offline)
 2. Creates `InfrahubClient` per server
 3. Fetches branch list with 5-second timeout
 4. Caches branch data between refreshes
-5. Auto-refreshes every 10 seconds
+5. Auto-refreshes every 10 seconds while the view is visible
 
 ### Context Values (for menu contributions)
 - `infrahubServer:online` - Server that responded successfully

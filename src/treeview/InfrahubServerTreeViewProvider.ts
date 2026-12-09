@@ -48,11 +48,13 @@ export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<I
   constructor(private context: vscode.ExtensionContext) {
     this.refreshServers();
     // Listen for config changes and refresh if servers changed
-    vscode.workspace.onDidChangeConfiguration(e => {
-      if (e.affectsConfiguration('infrahub-vscode.servers')) {
-        this.refresh();
-      }
-    });
+    context.subscriptions.push(
+      vscode.workspace.onDidChangeConfiguration(e => {
+        if (e.affectsConfiguration('infrahub-vscode.servers')) {
+          this.refresh();
+        }
+      })
+    );
   }
 
   private refreshServers(): void {
@@ -69,7 +71,6 @@ export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<I
       if (server.tls_insecure) {
         options.tls = { rejectUnauthorized: false };
       }
-      const client = new InfrahubClient(options);
       console.log(`Infrahub: Created client for server: ${server.name} at ${server.address}`);
       this.clients.set(server.name, new InfrahubClient(options));
     }

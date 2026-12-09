@@ -91,7 +91,7 @@ export async function parseGraphQLQuery(path: string): Promise<{ [key: string]: 
 export async function promptForVariables(
     variableTypes: { [key: string]: any }[],
     required: boolean = false,
-): Promise<Record<string, any>> {
+): Promise<Record<string, any> | undefined> {
     const result: Record<string, any> = {};
     for (const varDef of variableTypes) {
         const name = varDef['name'];
@@ -100,18 +100,18 @@ export async function promptForVariables(
             prompt: `Enter value for variable "${name}" (type: ${type})`,
             ignoreFocusOut: true,
         });
-        while (required && !value) {
-            if (value === undefined) {
-                // User hit escape, exit the loop
-                break;
-            }
+        while (required && value === '') {
             vscode.window.showErrorMessage(`Variable "${name}" is required.`);
             value = await vscode.window.showInputBox({
                 prompt: `${name} is required. Enter value for variable "${name}" (type: ${type})`,
                 ignoreFocusOut: true,
             });
         }
-        result[name] = value !== undefined ? castVariableValue(type, value) : undefined;
+        if (value === undefined) {
+            // Escape cancels the whole prompt sequence; callers must stop.
+            return undefined;
+        }
+        result[name] = castVariableValue(type, value);
     }
     return result;
 }

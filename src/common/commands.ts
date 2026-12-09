@@ -23,16 +23,18 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
     console.info('GQL Query Info: ', item);
     let gqlVarsFilled = {};
     if (item.gqlInfo['required']) {
-        gqlVarsFilled = {
-            ...gqlVarsFilled,
-            ...(await promptForVariables(item.gqlInfo['required'], true)),
-        };
+        const required = await promptForVariables(item.gqlInfo['required'], true);
+        if (!required) {
+            return;
+        }
+        gqlVarsFilled = { ...gqlVarsFilled, ...required };
     }
     if (item.gqlInfo['optional']) {
-        gqlVarsFilled = {
-            ...gqlVarsFilled,
-            ...(await promptForVariables(item.gqlInfo['optional'], false)),
-        };
+        const optional = await promptForVariables(item.gqlInfo['optional'], false);
+        if (!optional) {
+            return;
+        }
+        gqlVarsFilled = { ...gqlVarsFilled, ...optional };
     }
     console.info('gqlVarsFilled:', gqlVarsFilled);
 

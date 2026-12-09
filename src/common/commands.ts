@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import * as path from 'path';
 import { InfrahubYamlTreeItem } from '../treeview/infrahubYamlTreeViewProvider';
-import { promptForVariables, searchForConfigSchemaFiles } from '../common/infrahub';
+import { promptForVariables } from '../common/infrahub';
 import { BranchCreateInput } from 'infrahub-sdk/dist/graphql/branch';
 import { showError, showInfo, escapeHtml, showConfirm, promptBranchAndRunInfrahubctl, getBranchPrompt, getServerPrompt, getGraphQLResultHtml, runInfrahubctlInTerminal, checkInfrahubctlBeforeCommand } from '../common/utilities';
 import { SchemaVisualizerPanel } from '../webview/SchemaVisualizerPanel';
@@ -236,7 +237,32 @@ export async function newBranchCommand(serverItem: any, provider: { refresh?: ()
 
 
 /**
- * Finds all config schema files in the workspace and runs infrahubctl schema check on the first base path.
+ * Runs infrahubctl schema check or load on the configured schema directory.
+ * infrahubctl reads every schema file in the directory, including subfolders.
+ */
+async function runSchemaActionOnSchemaDirectory(action: 'check' | 'load') {
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0].uri.fsPath;
+    if (!workspaceFolder) {
+        throw new Error('No workspace folder found');
+    }
+    const schemaDirectory = vscode.workspace.getConfiguration('infrahub-vscode').get<string>('schemaDirectory', 'schemas');
+    const schemaDirPath = path.resolve(workspaceFolder, schemaDirectory);
+    let hasSchemaFiles = false;
+    try {
+        hasSchemaFiles = fs.readdirSync(schemaDirPath, { recursive: true })
+            .some((file) => /\.ya?ml$/.test(file.toString()));
+    } catch {
+        // Missing or unreadable directory: treated as no schema files
+    }
+    if (!hasSchemaFiles) {
+        showInfo(`No schema files found in "${schemaDirectory}".`);
+        return;
+    }
+    await promptBranchAndRunInfrahubctl(action, schemaDirPath);
+}
+
+/**
+ * Runs infrahubctl schema check on every schema file in the configured schema directory.
  */
 export async function checkAllSchemaFiles() {
     // Check infrahubctl availability first
@@ -245,25 +271,11 @@ export async function checkAllSchemaFiles() {
         showInfo('Schema check cancelled.');
         return;
     }
-
-    const foundFiles = searchForConfigSchemaFiles();
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0].uri.fsPath;
-    if (!workspaceFolder) {
-        throw new Error('No workspace folder found');
-    }
-    const basePaths = new Set<string>();
-    for (const absPath of Object.keys(foundFiles)) {
-        const relPath = path.relative(workspaceFolder, absPath);
-        const baseDir = path.dirname(relPath);
-        basePaths.add(baseDir);
-    }
-    // Use the first base path found
-    const firstBasePath = basePaths.values().next().value ?? '';
-    await promptBranchAndRunInfrahubctl('check', firstBasePath);
+    await runSchemaActionOnSchemaDirectory('check');
 }
 
 /**
- * Finds all config schema files in the workspace and runs infrahubctl schema load on the first base path.
+ * Runs infrahubctl schema load on every schema file in the configured schema directory.
  */
 export async function loadAllSchemaFiles() {
     // Check infrahubctl availability first
@@ -272,21 +284,7 @@ export async function loadAllSchemaFiles() {
         showInfo('Schema load cancelled.');
         return;
     }
-
-    const foundFiles = searchForConfigSchemaFiles();
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0].uri.fsPath;
-    if (!workspaceFolder) {
-        throw new Error('No workspace folder found');
-    }
-    const basePaths = new Set<string>();
-    for (const absPath of Object.keys(foundFiles)) {
-        const relPath = path.relative(workspaceFolder, absPath);
-        const baseDir = path.dirname(relPath);
-        basePaths.add(baseDir);
-    }
-    // Use the first base path found
-    const firstBasePath = basePaths.values().next().value ?? '';
-    await promptBranchAndRunInfrahubctl('load', firstBasePath);
+    await runSchemaActionOnSchemaDirectory('load');
 }
 
 /**

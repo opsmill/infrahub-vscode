@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [1.1.0](https://github.com/opsmill/infrahub-vscode/tree/v1.1.0) - 2026-12-09
 
+### Added
+
+- The status bar shows a warning when `infrahubctl` is not found in the active Python environment, and schema check, schema load and transform commands ask for confirmation before they run without it. You can set the executable with `infrahub-vscode.infrahubctlPath` and hide the warning with `infrahub-vscode.showInfrahubctlWarnings`. ([#71](https://github.com/opsmill/infrahub-vscode/issues/71))
+
 ### Changed
 
 - The schema visualizer uses the VS Code colour theme, including dark themes, and changes colours when you switch themes. This comes from `infrahub-schema-visualizer` 0.0.3.

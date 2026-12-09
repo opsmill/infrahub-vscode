@@ -323,12 +323,12 @@ export async function loadSchemaFile(filePath: string) {
  * Builds the infrahubctl arguments for Run Transform: `render` for jinja, `transform` for python.
  * Returns undefined for any other transform type.
  */
-export function buildTransformCommandArgs(transformType: string, transformationName: string, variables: string[], branchName: string): string | undefined {
+export function buildTransformCommandArgs(transformType: string, transformationName: string, variables: string[], branchName: string): string[] | undefined {
     const subcommand = transformType === 'jinja' ? 'render' : transformType === 'python' ? 'transform' : undefined;
     if (!subcommand) {
         return undefined;
     }
-    return [subcommand, transformationName, ...variables, `--branch "${branchName}"`].join(' ');
+    return [subcommand, transformationName, ...variables, '--branch', branchName];
 }
 
 export async function runTransformCommand(item: InfrahubYamlTreeItem): Promise<void> {

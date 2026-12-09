@@ -66,18 +66,21 @@ export async function promptBranchAndRunInfrahubctl(
         vscode.window.showInformationMessage(`Schema ${action} cancelled: No branch selected.`);
         return;
     }
-    const commandArgs = `schema ${action} "${targetPath}" --branch "${selectedBranch.branch.name}"`;
-    await runInfrahubctlInTerminal(commandArgs, `Running: infrahubctl ${commandArgs}`, selectedBranch);
+    const commandArgs = ['schema', action, targetPath, '--branch', selectedBranch.branch.name];
+    await runInfrahubctlInTerminal(commandArgs, `Running: infrahubctl ${commandArgs.join(' ')}`, selectedBranch);
 }
 
 
 /**
  * Runs an infrahubctl command in a VS Code terminal, using the infrahubctlPath setting or the active Python environment.
+ * The command runs as a task with a ProcessExecution, so no shell parses it: each entry in
+ * commandArgs reaches infrahubctl as one literal argument, whatever shell the user has.
+ * Each run gets a new environment, so a changed token or address applies to the next command.
  * Sets INFRAHUB_API_TOKEN and INFRAHUB_ADDRESS from the selected branch.
  * Optionally shows a notification.
  */
 export async function runInfrahubctlInTerminal(
-    commandArgs: string,
+    commandArgs: string[],
     notification?: string,
     selectedBranch?: { serverAddress?: string, token?: string }
 ) {
@@ -111,29 +114,16 @@ export async function runInfrahubctlInTerminal(
         // Use server address for terminal uniqueness
         const terminalName = `Infrahubctl-${selectedBranch?.serverAddress || 'default'}`;
 
-        // Reuse the terminal for this server only while its token and address match the current settings.
-        // Terminal env is fixed at creation, so a changed setting needs a new terminal.
-        let terminal = vscode.window.terminals.find(t => t.name === terminalName);
-        if (terminal) {
-            const oldEnv = (terminal.creationOptions as vscode.TerminalOptions).env ?? {};
-            const isStale = ['INFRAHUB_API_TOKEN', 'INFRAHUB_ADDRESS'].some(key => oldEnv[key] !== env[key]);
-            if (isStale) {
-                terminal.dispose();
-                terminal = undefined;
-            }
-        }
-        if (!terminal) {
-            const terminalOptions: vscode.TerminalOptions = {
-                env,
-                name: terminalName,
-            };
-            terminal = vscode.window.createTerminal(terminalOptions);
-        }
-        terminal.show();
-
-        // Run the command
-        const commandToRun = `${infrahubctlPath} ${commandArgs}`;
-        terminal.sendText(commandToRun);
+        // Run infrahubctl directly, without a shell, in a shared task terminal
+        const task = new vscode.Task(
+            { type: 'infrahubctl' },
+            vscode.TaskScope.Workspace,
+            terminalName,
+            'infrahub',
+            new vscode.ProcessExecution(infrahubctlPath, commandArgs, { env })
+        );
+        task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Shared, clear: true };
+        await vscode.tasks.executeTask(task);
 
         if (notification) {
             vscode.window.showInformationMessage(notification);

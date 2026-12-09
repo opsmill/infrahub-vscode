@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- towncrier release notes start -->
 
+## [1.1.0](https://github.com/opsmill/infrahub-vscode/tree/v1.1.0) - 2026-12-09
+
+### Changed
+
+- The schema visualizer uses the VS Code colour theme, including dark themes, and changes colours when you switch themes. This comes from `infrahub-schema-visualizer` 0.0.3.
+
+### Housekeeping
+
+- Extension releases are prepared as reviewable pull requests before a merge tags and publishes the extension.
+- Pin towncrier in the `dev` dependency group so changelog builds resolve the same version as the lockfile and CI.
+- Pull requests that change behaviour now fail unless they carry a news fragment, so the changelog is written while the author still has the context instead of being reconstructed when the release is cut.
+- The changelog gate now requires a newly added news fragment; editing an existing fragment no longer satisfies it.
+
 ## [1.0.9](https://github.com/opsmill/infrahub-vscode/tree/v1.0.9) - 2026-01-28
 
 ### Added

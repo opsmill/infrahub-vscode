@@ -104,14 +104,6 @@ After installation, restart VS Code to refresh the extension.`;
     }
 
     /**
-     * Invalidates the cached result to force a fresh check.
-     */
-    public invalidateCache(): void {
-        this.cachedResult = null;
-        this.lastCheckTime = 0;
-    }
-
-    /**
      * Gets information about the current Python environment.
      */
     private async getPythonEnvironmentInfo(): Promise<string | undefined> {

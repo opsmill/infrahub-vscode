@@ -32,7 +32,9 @@ export async function openFileAtLocation(filePath: string, lineNumber: number): 
     editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 }
 
-// Keeping this for now as we'll use it when adding the execute graphql query button in the InfrahubYamlTree view
+/**
+ * Reads a GraphQL query file and returns its required and optional variables.
+ */
 export async function parseGraphQLQuery(path: string): Promise<{ [key: string]: any }> {
     const content = fs.readFileSync(path, 'utf8');
     const ast = parse(content);

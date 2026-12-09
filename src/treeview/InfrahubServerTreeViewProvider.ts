@@ -17,17 +17,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, errorMessage: string): 
   ]);
 }
 
-// TODO: Remove this and import from SDK directly
-interface BranchResponse {
-  id: string;
-  name: string;
-  description: string;
-  origin_branch: string;
-  branched_from: string;
-  is_default: boolean;
-  sync_with_git: boolean;
-  has_schema_changes: boolean;
-}
+// infrahub-sdk does not export BranchResponse from its main entry point, so take it from the public client type.
+type BranchResponse = Awaited<ReturnType<InfrahubClient['branch']['create']>>;
 
 interface InfrahubServer {
   address: string;

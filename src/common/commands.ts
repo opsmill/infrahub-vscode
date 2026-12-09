@@ -3,9 +3,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { InfrahubYamlTreeItem } from '../treeview/infrahubYamlTreeViewProvider';
 import { promptForVariables } from '../common/infrahub';
-import { BranchCreateInput } from 'infrahub-sdk/dist/graphql/branch';
-import { showError, showInfo, escapeHtml, showConfirm, promptBranchAndRunInfrahubctl, getBranchPrompt, getServerPrompt, getGraphQLResultHtml, runInfrahubctlInTerminal, checkInfrahubctlBeforeCommand } from '../common/utilities';
+import type { InfrahubClient } from 'infrahub-sdk';
+import { showError, showInfo, showConfirm, promptBranchAndRunInfrahubctl, getBranchPrompt, getServerPrompt, getGraphQLResultHtml, runInfrahubctlInTerminal, checkInfrahubctlBeforeCommand } from '../common/utilities';
 import { SchemaVisualizerPanel } from '../webview/SchemaVisualizerPanel';
+
+// infrahub-sdk does not export BranchCreateInput from its main entry point, so take it from the public client type.
+type BranchCreateInput = Parameters<InfrahubClient['branch']['create']>[0];
 
 
 /**
@@ -49,7 +52,6 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
     let gqlQuery = '';
     if (item.gqlFilePath) {
         try {
-            const fs = await import('fs');
             gqlQuery = fs.readFileSync(item.gqlFilePath, 'utf8');
         } catch (err) {
             vscode.window.showErrorMessage('Failed to read GraphQL file: ' + item.gqlFilePath);
@@ -100,29 +102,9 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
  */
 export async function deleteBranchCommand(branchItem: any, provider: { refresh?: () => void } | undefined) {
     if (!branchItem) {
-        const result = await getServerPrompt();
+        const result = await getBranchPrompt();
         if (!result) { return; }
-        let branches: any = [];
-        try {
-            branches = await result.client.branch.all();
-        } catch (err) {
-            showError('Failed to fetch branches.', err);
-            return;
-        }
-        const branchArray = Object.values(branches).filter((b: any) => b && typeof b === 'object');
-        if (!branchArray.length) {
-            showError('No branches found for this server.');
-            return;
-        }
-        const pick = await vscode.window.showQuickPick(
-            branchArray.map((b: any) => ({ label: b.name, description: b.description || '', branch: b })),
-            { placeHolder: 'Select branch to delete' }
-        );
-        if (!pick) {
-            showInfo('Branch deletion cancelled.');
-            return;
-        }
-        branchItem = { ...pick.branch, client: result.client };
+        branchItem = { ...result.branch, client: result.client };
     }
     // Tree items carry defaultBranch; branches picked from the quick pick are SDK objects with is_default.
     if (branchItem.defaultBranch || branchItem.is_default) {
@@ -312,10 +294,6 @@ export async function loadSchemaFile(filePath: string) {
 }
 
 /**
- * Runs a transform (Jinja2 or Python) from the Infrahub YAML tree item.
- * Prompts for branch selection and any required variables.
- */
-/**
  * Builds the infrahubctl arguments for Run Transform: `render` for jinja, `transform` for python.
  * Returns undefined for any other transform type.
  */
@@ -327,6 +305,10 @@ export function buildTransformCommandArgs(transformType: string, transformationN
     return [subcommand, transformationName, ...variables, '--branch', branchName];
 }
 
+/**
+ * Runs a transform (Jinja2 or Python) from the Infrahub YAML tree item.
+ * Prompts for branch selection and any required variables.
+ */
 export async function runTransformCommand(item: InfrahubYamlTreeItem): Promise<void> {
     if (!item || !item.transformation?.name) {
         vscode.window.showErrorMessage('No transform selected or transformation name not found.');
@@ -416,8 +398,7 @@ export async function visualizeSchemaCommand(extensionUri: vscode.Uri, serverIte
 
     const { client, branch, serverName, serverAddress } = branchResult;
 
-    // Use serverAddress from the prompt, or fallback to client's baseUrl
-    const baseUrl = serverAddress || (client as any).baseUrl;
+    const baseUrl = serverAddress;
     if (!baseUrl) {
         showError('Server address not available.');
         return;

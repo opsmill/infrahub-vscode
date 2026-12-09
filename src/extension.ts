@@ -260,12 +260,5 @@ async function updateInfrahubctlStatus(): Promise<void> {
 	}
 }
 
-/**
- * Gets the global infrahubctl checker instance.
- */
-export function getInfrahubctlChecker(): InfrahubctlChecker {
-	return infrahubctlChecker;
-}
-
 // This method is called when your extension is deactivated
 export function deactivate() {}

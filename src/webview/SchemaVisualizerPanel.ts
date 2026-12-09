@@ -5,21 +5,11 @@ import type { SchemaVisualizerData } from './schemaTypes';
 import { escapeHtml } from '../common/utilities';
 
 /**
- * Resolves the path to the schema-visualizer webview assets.
- * Handles symlinks (used by npm for local file: dependencies).
+ * Resolves the path to the schema-visualizer webview assets, which esbuild.js
+ * copies from node_modules/infrahub-schema-visualizer/dist/webview.
  */
 function getWebviewAssetsPath(extensionPath: string): string {
-    const nodeModulesPath = path.join(extensionPath, 'node_modules', 'infrahub-schema-visualizer', 'dist', 'webview');
-    try {
-        // Resolve symlinks to get the real path
-        const resolvedPath = fs.realpathSync(nodeModulesPath);
-        console.log(`Schema visualizer assets path: ${resolvedPath}`);
-        return resolvedPath;
-    } catch (err) {
-        // Fallback to the original path if realpathSync fails
-        console.error(`Failed to resolve schema-visualizer path: ${err}`);
-        return nodeModulesPath;
-    }
+    return path.join(extensionPath, 'dist', 'webview');
 }
 
 /**

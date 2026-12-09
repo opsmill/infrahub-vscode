@@ -131,22 +131,27 @@ After installation, restart VS Code to refresh the extension.`;
 
     /**
      * Checks if a file exists (cross-platform).
+     * A bare command name such as 'infrahubctl' is looked up in each PATH directory, as a shell does.
      */
     private async fileExists(filePath: string): Promise<boolean> {
-        try {
-            await fs.promises.access(filePath, fs.constants.F_OK);
-            return true;
-        } catch {
-            // Try with .exe extension on Windows
-            if (process.platform === 'win32' && !filePath.endsWith('.exe')) {
+        const candidates = path.basename(filePath) === filePath
+            ? (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map((dir) => path.join(dir, filePath))
+            : [filePath];
+        // On Windows, also try the executable extensions, such as .exe and .cmd
+        const extensions = process.platform === 'win32'
+            ? ['', ...(process.env.PATHEXT ?? '.EXE').split(';').filter(Boolean)]
+            : [''];
+
+        for (const candidate of candidates) {
+            for (const extension of extensions) {
                 try {
-                    await fs.promises.access(`${filePath}.exe`, fs.constants.F_OK);
+                    await fs.promises.access(candidate + extension, fs.constants.F_OK);
                     return true;
                 } catch {
-                    return false;
+                    // Try the next candidate
                 }
             }
-            return false;
         }
+        return false;
     }
 }

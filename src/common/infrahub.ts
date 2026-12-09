@@ -116,7 +116,7 @@ export async function promptForVariables(
     return result;
 }
 
-function castVariableValue(type: string, value: string): any {
+export function castVariableValue(type: string, value: string): any {
     switch (type) {
         case 'Int':
             return parseInt(value, 10);

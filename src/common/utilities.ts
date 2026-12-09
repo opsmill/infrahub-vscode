@@ -1,7 +1,5 @@
 import * as vscode from 'vscode';
-import { PythonExtension } from '@vscode/python-extension';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
-import * as path from 'path';
 import { InfrahubctlChecker } from './infrahubctlChecker';
 
 /**
@@ -73,7 +71,7 @@ export async function promptBranchAndRunInfrahubctl(
 
 
 /**
- * Runs an infrahubctl command in a VS Code terminal using the active Python environment.
+ * Runs an infrahubctl command in a VS Code terminal, using the infrahubctlPath setting or the active Python environment.
  * Sets INFRAHUB_API_TOKEN and INFRAHUB_ADDRESS from the selected branch.
  * Optionally shows a notification.
  */
@@ -99,11 +97,8 @@ export async function runInfrahubctlInTerminal(
             env['INFRAHUB_ADDRESS'] = selectedBranch.serverAddress;
         }
 
-        // Get active Python environment and resolve infrahubctl path
-        const pythonApi: PythonExtension = await PythonExtension.api();
-        const environmentPathObj = pythonApi.environments.getActiveEnvironmentPath();
-        const pythonPath = environmentPathObj?.path || environmentPathObj?.id || '';
-        const infrahubctlPath = pythonPath ? path.join(path.dirname(pythonPath), 'infrahubctl') : 'infrahubctl';
+        // Resolve infrahubctl the same way as the availability check (honours infrahub-vscode.infrahubctlPath)
+        const infrahubctlPath = (await new InfrahubctlChecker().getInfrahubctlPath()) ?? 'infrahubctl';
         console.log('Using infrahubctl at:', infrahubctlPath);
         console.log(selectedBranch);
 

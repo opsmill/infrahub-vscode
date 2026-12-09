@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { parseDocument } from 'yaml';
+import { isMap, isSeq, parseDocument } from 'yaml';
 import { findSchemaFiles } from './common/infrahub';
 
 export class YamlDefinitionProvider implements vscode.DefinitionProvider {
@@ -22,30 +22,11 @@ export class YamlDefinitionProvider implements vscode.DefinitionProvider {
           return undefined;
         }
         const content = await fs.promises.readFile(file, 'utf8');
-        const doc = parseDocument(content);
-        // Search for both 'nodes' and 'generics' arrays
-        for (const key of ['nodes', 'generics']) {
-          const seq = doc.get(key);
-          // Check if seq is a YAML sequence (has 'items' property as an array)
-          if (seq && typeof seq === 'object' && Array.isArray((seq as any).items)) {
-            for (const item of (seq as any).items) {
-              // item is a YAMLMap
-              const nodeName = item.get('name');
-              const nodeNamespace = item.get('namespace');
-              if (
-                (nodeNamespace?.toLowerCase() + nodeName?.toLowerCase()) === word.toLowerCase()
-              ) {
-                // item.range gives [start, end, valueStart] offsets
-                const startOffset = item.range ? item.range[0] : 0;
-                // Convert offset to line number
-                const preContent = content.slice(0, startOffset);
-                const nodeLine = preContent.split(/\r?\n/).length - 1;
-                const uri = vscode.Uri.file(file);
-                const pos = new vscode.Position(nodeLine, 0);
-                return new vscode.Location(uri, pos);
-              }
-            }
-          }
+        const startOffset = findNodeDefinitionOffset(content, word);
+        if (startOffset !== undefined) {
+          // Convert offset to line number
+          const nodeLine = content.slice(0, startOffset).split(/\r?\n/).length - 1;
+          return new vscode.Location(vscode.Uri.file(file), new vscode.Position(nodeLine, 0));
         }
       } catch (err) {
         console.error('Infrahub: Failed to parse yaml file', file, err);
@@ -53,4 +34,29 @@ export class YamlDefinitionProvider implements vscode.DefinitionProvider {
     }
     return undefined;
   }
+}
+
+/**
+ * Returns the offset of the node or generic in `content` whose namespace and name
+ * match `word` (case-insensitive), or undefined. Items that are not mappings are skipped.
+ */
+export function findNodeDefinitionOffset(content: string, word: string): number | undefined {
+  const doc = parseDocument(content);
+  for (const key of ['nodes', 'generics']) {
+    const seq = doc.get(key);
+    if (!isSeq(seq)) {
+      continue;
+    }
+    for (const item of seq.items) {
+      if (!isMap(item)) {
+        continue;
+      }
+      const nodeName = item.get('name');
+      const nodeNamespace = item.get('namespace');
+      if (`${nodeNamespace}${nodeName}`.toLowerCase() === word.toLowerCase()) {
+        return item.range ? item.range[0] : 0;
+      }
+    }
+  }
+  return undefined;
 }

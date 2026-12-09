@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { parseDocument, YAMLSeq } from 'yaml';
+import { isMap, parseDocument, YAMLSeq } from 'yaml';
 
 export class YamlDocumentSymbolProvider implements vscode.DocumentSymbolProvider {
   async provideDocumentSymbols(
@@ -15,6 +15,9 @@ export class YamlDocumentSymbolProvider implements vscode.DocumentSymbolProvider
       if (seq instanceof YAMLSeq) {
         const children: vscode.DocumentSymbol[] = [];
         for (const item of seq.items) {
+          if (!isMap<string, any>(item)) {
+            continue;
+          }
           const name = item.get('name');
           const namespace = item.get('namespace');
           const description = item.get('description');
@@ -34,6 +37,9 @@ export class YamlDocumentSymbolProvider implements vscode.DocumentSymbolProvider
             if (attributes instanceof YAMLSeq && attributes.items.length > 0) {
               const attrParent = new vscode.DocumentSymbol('Attributes', '', vscode.SymbolKind.Module, range, range);
               for (const attr of attributes.items) {
+                if (!isMap<string, any>(attr)) {
+                  continue;
+                }
                 const attrName = attr.get('name');
                 const attrKind = attr.get('kind');
                 const attrLabel = attr.get('label') || attrName;
@@ -54,6 +60,9 @@ export class YamlDocumentSymbolProvider implements vscode.DocumentSymbolProvider
             if (relationships instanceof YAMLSeq && relationships.items.length > 0) {
               const relParent = new vscode.DocumentSymbol('Relationships', '', vscode.SymbolKind.Module, range, range);
               for (const rel of relationships.items) {
+                if (!isMap<string, any>(rel)) {
+                  continue;
+                }
                 const relName = rel.get('name');
                 const relPeer = rel.get('peer');
                 const relKind = rel.get('kind');

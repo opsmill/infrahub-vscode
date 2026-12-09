@@ -91,7 +91,7 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
         }
         const folders = getInfrahubFolders();
         if (folders.length === 0) {
-            vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
+            // The view's welcome content explains what to open
             return [];
         }
         if (folders.length === 1) {
@@ -106,6 +106,7 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
             );
             item.folder = folder;
             item.tooltip = folder.uri.fsPath;
+            item.contextValue = 'schemaFile';
             return item;
         });
     }
@@ -117,11 +118,16 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
                 console.error('No schema files found. Please check your configuration.');
                 return [];
             }
-            return foundFiles.map(filePath => new InfrahubSchemaTreeItem(
-                path.relative(folder.uri.fsPath, filePath),
-                vscode.TreeItemCollapsibleState.Collapsed,
-                filePath,
-            ));
+            return foundFiles.map(filePath => {
+                const item = new InfrahubSchemaTreeItem(
+                    path.relative(folder.uri.fsPath, filePath),
+                    vscode.TreeItemCollapsibleState.Collapsed,
+                    filePath,
+                );
+                // Check and load buttons show on files and folders, not on the nodes inside a file
+                item.contextValue = 'schemaFile';
+                return item;
+            });
         } catch (e) {
             console.error('Error in getFiles:', e);
             return [];

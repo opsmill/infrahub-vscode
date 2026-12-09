@@ -12,6 +12,13 @@ suite('Packaging', () => {
 		assert.ok(fs.existsSync(path.join(extensionRoot, manifest.main)));
 	});
 
+	test('the esbuild bundle loads and exports activate and deactivate', () => {
+		// Catches modules the bundle leaves out, which the tests compiled by tsc would not notice
+		const bundle = require(path.join(extensionRoot, 'dist', 'extension.js'));
+		assert.strictEqual(typeof bundle.activate, 'function');
+		assert.strictEqual(typeof bundle.deactivate, 'function');
+	});
+
 	test('schema visualizer page files are copied next to the bundle', () => {
 		const webview = path.join(extensionRoot, 'dist', 'webview');
 		assert.ok(fs.existsSync(path.join(webview, 'schema-visualizer.js')));

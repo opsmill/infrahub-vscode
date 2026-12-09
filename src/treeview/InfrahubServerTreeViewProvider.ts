@@ -181,7 +181,6 @@ class InfrahubServerItem extends vscode.TreeItem {
 // TreeItem for a single Branch
 class Branch extends InfrahubServerItem {
   public readonly defaultBranch: boolean;
-  public readonly id: string;
   public readonly syncWithGit: boolean;
 
   constructor(branch: BranchResponse, client?: InfrahubClient) {
@@ -195,7 +194,6 @@ class Branch extends InfrahubServerItem {
       undefined,
       client
     );
-    this.id = branch.id;
     this.syncWithGit = !!branch.sync_with_git;
     this.defaultBranch = !!branch.is_default;
     this.tooltip = `Infrahub Branch: ${branch.name}`;

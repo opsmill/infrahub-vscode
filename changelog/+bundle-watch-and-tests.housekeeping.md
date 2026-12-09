@@ -1,0 +1,1 @@
+The development build: `npm run watch` rebuilds the `dist/` bundle that the extension runs from, and the tests load the bundle. `@vscode/test-electron` is updated to 3.1, so the tests run on macOS with VS Code 1.150.

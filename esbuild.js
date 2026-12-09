@@ -6,9 +6,10 @@ const fs = require('fs');
 const path = require('path');
 
 const production = process.argv.includes('--production');
+const watch = process.argv.includes('--watch');
 
 async function main() {
-	await esbuild.build({
+	const ctx = await esbuild.context({
 		entryPoints: ['src/extension.ts'],
 		bundle: true,
 		format: 'cjs',
@@ -19,7 +20,7 @@ async function main() {
 		target: 'node20',
 		outfile: 'dist/extension.js',
 		external: ['vscode'],
-		logLevel: 'warning',
+		logLevel: watch ? 'info' : 'warning',
 	});
 
 	fs.cpSync(
@@ -27,6 +28,13 @@ async function main() {
 		path.join('dist', 'webview'),
 		{ recursive: true, dereference: true },
 	);
+
+	if (watch) {
+		await ctx.watch();
+	} else {
+		await ctx.rebuild();
+		await ctx.dispose();
+	}
 }
 
 main().catch((err) => {

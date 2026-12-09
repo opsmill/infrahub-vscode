@@ -40,8 +40,8 @@ For details: `dev/knowledge/architecture.md`
 ## Commands
 
 ```bash
-npm run compile    # Build
-npm run watch      # Build in watch mode
+npm run compile    # Type-check, compile tests to out/, bundle to dist/
+npm run watch      # Rebuild the dist/ bundle on change (no type-checking)
 npm run lint       # ESLint
 npm run test       # Run tests
 npm run deploy     # Publish to marketplace

@@ -19,7 +19,7 @@ npm install
 
 ### Watch mode
 
-Start TypeScript compilation in watch mode:
+Rebuild the bundle in `dist/` whenever a source file changes:
 
 ```bash
 npm run watch
@@ -30,7 +30,7 @@ npm run watch
 Press **F5** in VSCode (or use Run > Start Debugging). This:
 1. Compiles the extension
 2. Opens a new VSCode window (Extension Development Host)
-3. Loads the extension from `out/`
+3. Loads the extension from `dist/extension.js`
 4. Attaches the debugger
 
 ### Test with an Infrahub server
@@ -47,8 +47,8 @@ You can develop YAML-related features without a server. The extension will show 
 ## Commands
 
 ```bash
-npm run compile   # One-time compilation
-npm run watch     # Watch mode
+npm run compile   # Type-check, compile the tests and build the bundle
+npm run watch     # Rebuild the bundle on change (no type-checking)
 npm run lint      # Run ESLint
 npm run test      # Run tests (compiles first)
 ```

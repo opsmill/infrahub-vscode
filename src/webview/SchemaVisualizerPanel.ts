@@ -64,10 +64,7 @@ export class SchemaVisualizerPanel {
             {
                 enableScripts: true,
                 retainContextWhenHidden: true,
-                localResourceRoots: [
-                    webviewAssetsUri,
-                    vscode.Uri.joinPath(extensionUri, 'out')
-                ]
+                localResourceRoots: [webviewAssetsUri]
             }
         );
 
@@ -103,9 +100,6 @@ export class SchemaVisualizerPanel {
         this._panel.webview.onDidReceiveMessage(
             message => {
                 switch (message.type) {
-                    case 'nodeClick':
-                        vscode.window.showInformationMessage(`Selected: ${message.nodeId}`);
-                        return;
                     case 'error':
                         vscode.window.showErrorMessage(message.text);
                         return;

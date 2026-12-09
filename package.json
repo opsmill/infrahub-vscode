@@ -326,7 +326,7 @@
   "dependencies": {
     "@vscode/python-extension": "^1.0.6",
     "graphql": "^16.11.0",
-    "infrahub-schema-visualizer": "^0.0.2",
+    "infrahub-schema-visualizer": "^0.0.3",
     "infrahub-sdk": "^0.0.9",
     "yaml": "^2.8.0",
     "yaml-ast-parser": "^0.0.43"

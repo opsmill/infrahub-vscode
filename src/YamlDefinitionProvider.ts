@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { isMap, isSeq, parseDocument } from 'yaml';
-import { findSchemaFiles } from './common/infrahub';
+import { findSchemaFiles, getSchemaDirectoryPath } from './common/infrahub';
 
 export class YamlDefinitionProvider implements vscode.DefinitionProvider {
   async provideDefinition(
@@ -14,7 +14,7 @@ export class YamlDefinitionProvider implements vscode.DefinitionProvider {
       return undefined;
     }
     const word = document.getText(wordRange);
-    const files = await findSchemaFiles();
+    const files = await findSchemaFiles(getSchemaDirectoryPath(vscode.workspace.getWorkspaceFolder(document.uri)));
 
     for (const file of files) {
       try {

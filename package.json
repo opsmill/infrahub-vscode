@@ -51,6 +51,7 @@
         "infrahub-vscode.schemaDirectory": {
           "type": "string",
           "default": "schemas",
+          "scope": "resource",
           "description": "Path to the directory containing schema files for Infrahub."
         },
         "infrahub-vscode.servers": {

@@ -26,8 +26,7 @@ suite('Infrahub YAML view queries', () => {
 		fs.writeFileSync(path.join(dir, 'good.gql'), 'query Q($name: String) { x }');
 		fs.writeFileSync(path.join(dir, 'broken.gql'), 'query {');
 		const provider = new infrahubTreeViewProvider({ subscriptions: [] } as unknown as vscode.ExtensionContext);
-		Object.assign(provider, { workspaceRoot: dir, infrahubFile: path.join(dir, '.infrahub.yml') });
-		items = await provider.getChildren(new InfrahubYamlTreeItem('queries', vscode.TreeItemCollapsibleState.Collapsed));
+		items = await provider.getChildren(new InfrahubYamlTreeItem('queries', vscode.TreeItemCollapsibleState.Collapsed, path.join(dir, '.infrahub.yml')));
 	});
 	suiteTeardown(() => fs.rmSync(dir, { recursive: true, force: true }));
 

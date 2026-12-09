@@ -59,7 +59,8 @@ export async function showConfirm(message: string, confirmText: string, cancelTe
  */
 export async function promptBranchAndRunInfrahubctl(
     action: 'check' | 'load',
-    targetPath: string
+    targetPath: string,
+    cwd?: string
 ) {
     const selectedBranch = await getBranchPrompt();
     if (!selectedBranch) {
@@ -67,7 +68,7 @@ export async function promptBranchAndRunInfrahubctl(
         return;
     }
     const commandArgs = ['schema', action, targetPath, '--branch', selectedBranch.branch.name];
-    await runInfrahubctlInTerminal(commandArgs, `Running: infrahubctl ${commandArgs.join(' ')}`, selectedBranch);
+    await runInfrahubctlInTerminal(commandArgs, `Running: infrahubctl ${commandArgs.join(' ')}`, selectedBranch, cwd);
 }
 
 
@@ -107,12 +108,14 @@ export function buildInfrahubctlEnv(
  * commandArgs reaches infrahubctl as one literal argument, whatever shell the user has.
  * Each run gets a new environment, so a changed token or address applies to the next command.
  * Sets INFRAHUB_API_TOKEN and INFRAHUB_ADDRESS from the selected branch.
+ * Runs in cwd when given, such as the workspace folder of the file the command is about.
  * Optionally shows a notification.
  */
 export async function runInfrahubctlInTerminal(
     commandArgs: string[],
     notification?: string,
-    selectedBranch?: { serverAddress?: string, token?: string }
+    selectedBranch?: { serverAddress?: string, token?: string },
+    cwd?: string
 ) {
     try {
         const env = buildInfrahubctlEnv(selectedBranch);
@@ -130,7 +133,7 @@ export async function runInfrahubctlInTerminal(
             vscode.TaskScope.Workspace,
             terminalName,
             'infrahub',
-            new vscode.ProcessExecution(infrahubctlPath, commandArgs, { env })
+            new vscode.ProcessExecution(infrahubctlPath, commandArgs, { env, cwd })
         );
         task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Shared, clear: true };
         await vscode.tasks.executeTask(task);

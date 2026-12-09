@@ -78,8 +78,7 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
     panel = vscode.window.createWebviewPanel(
         'infrahubGraphQLResult',
         `Infrahub GraphQL Result: ${item.label} [${branch.name}] (${serverAddress})`,
-        vscode.ViewColumn.Two,
-        { enableScripts: true }
+        vscode.ViewColumn.Two
     );
     panel.webview.html = getGraphQLResultHtml(queryResult, gqlVarsFilled);
     gqlResultPanels.set(panelKey, panel);

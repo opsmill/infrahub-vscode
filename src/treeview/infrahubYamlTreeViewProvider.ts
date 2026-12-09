@@ -2,11 +2,20 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { fileExists } from '../common/utilities';
 import * as path from 'path';
-import * as yaml from 'yaml';
 import { load, YAMLMapping, YAMLSequence, YAMLNode, YamlMap } from 'yaml-ast-parser';
 import { parseGraphQLQuery } from '../common/infrahub';
 
-
+/**
+ * Builds a tooltip that shows a YAML node as it is written in the file, from the
+ * start of the line it begins on (so a list item keeps its `- `).
+ */
+export function yamlTooltip(contents: string, node: YAMLNode): vscode.MarkdownString {
+    const lineStart = contents.lastIndexOf('\n', node.startPosition - 1) + 1;
+    return new vscode.MarkdownString().appendCodeblock(
+        contents.substring(lineStart, node.endPosition).trimEnd(),
+        'yaml',
+    );
+}
 
 export class InfrahubYamlTreeItem extends vscode.TreeItem {
     label: string;
@@ -41,7 +50,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
     }
     private workspaceRoot: string | undefined;
     private infrahubFile: string | undefined;
-    private fileWatcher: vscode.FileSystemWatcher | undefined;
 
     constructor(context: vscode.ExtensionContext) {
         console.log('Infrahub: Initializing Infrahub YAML Tree View Provider');
@@ -51,35 +59,23 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         }
     }
 
-    private async initInfrahubFileWatcher(context: vscode.ExtensionContext) {
-        await this.updateInfrahubFile();
-
-        // Dispose previous watcher if any
-        if (this.fileWatcher) {
-            this.fileWatcher.dispose();
-            this.fileWatcher = undefined;
-        }
-
-        // Only watch the file that actually exists
-        if (this.infrahubFile) {
-            this.fileWatcher = vscode.workspace.createFileSystemWatcher(this.infrahubFile);
-            this.fileWatcher.onDidChange(async () => {
-                this.refresh();
-            });
-            this.fileWatcher.onDidDelete(async () => {
-                await this.updateInfrahubFile();
-                await this.initInfrahubFileWatcher(context);
-                this.refresh();
-            });
-            this.fileWatcher.onDidCreate(async () => {
-                await this.updateInfrahubFile();
-                await this.initInfrahubFileWatcher(context);
-                this.refresh();
-            });
-            context.subscriptions.push(this.fileWatcher);
-        }
-
-        this.refresh();
+    /**
+     * Watches both file names for the whole session, so the view follows the file
+     * when it is created, changed or deleted, even if it did not exist at start.
+     */
+    private initInfrahubFileWatcher(context: vscode.ExtensionContext) {
+        const onEvent = async () => {
+            await this.updateInfrahubFile();
+            this.refresh();
+        };
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(this.workspaceRoot!, '{.infrahub.yml,.infrahub.yaml}'),
+        );
+        watcher.onDidCreate(onEvent);
+        watcher.onDidChange(onEvent);
+        watcher.onDidDelete(onEvent);
+        context.subscriptions.push(watcher);
+        onEvent();
     }
 
     private async updateInfrahubFile() {
@@ -223,7 +219,7 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         );
 
         // Set common properties
-        itemNode.tooltip = this.createTooltip(fileContents, item);
+        itemNode.tooltip = yamlTooltip(fileContents, item);
         itemNode.command = this.createEditCommand(itemNode);
 
         // Apply key-specific processing
@@ -253,17 +249,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         }
 
         return { label, file_path };
-    }
-
-    /**
-     * Creates tooltip for tree item
-     */
-    private createTooltip(fileContents: string, item: YAMLNode): vscode.MarkdownString {
-        const yamlContent = fileContents.substring(
-            Math.max(0, item.startPosition - 4), 
-            item.endPosition
-        ).trim();
-        return new vscode.MarkdownString(`\`\`\`yaml\n${yaml.stringify(yamlContent)}\`\`\``);
     }
 
     /**
@@ -311,8 +296,17 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
 
         const absolutePath = path.join(this.workspaceRoot || '', file_path);
         itemNode.gqlFilePath = absolutePath;
-        itemNode.gqlInfo = await parseGraphQLQuery(absolutePath);
-        itemNode.contextValue = 'queries';
+        try {
+            itemNode.gqlInfo = await parseGraphQLQuery(absolutePath);
+            itemNode.contextValue = 'queries';
+        } catch (e) {
+            // Keep the item, without the query buttons, and say why it cannot run.
+            const reason = e instanceof Error ? e.message : String(e);
+            itemNode.description = 'cannot read or parse query file';
+            if (itemNode.tooltip instanceof vscode.MarkdownString) {
+                itemNode.tooltip.appendMarkdown('\n\n').appendText(`Query file ${file_path}: ${reason}`);
+            }
+        }
     }
 
     /**

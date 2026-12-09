@@ -2,7 +2,8 @@ import * as assert from 'assert';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { castVariableValue, parseGraphQLQuery } from '../common/infrahub';
+import * as vscode from 'vscode';
+import { castVariableValue, parseGraphQLQuery, promptForVariables, validateVariableValue } from '../common/infrahub';
 import { escapeHtml, substituteEnvVariables } from '../common/utilities';
 import { buildTransformCommandArgs } from '../common/commands';
 
@@ -113,5 +114,45 @@ suite('Run Transform command line', () => {
 	});
 	test('an unknown transform type returns undefined', () => {
 		assert.strictEqual(buildTransformCommandArgs('other', 'x', [], 'main'), undefined);
+	});
+});
+
+suite('validateVariableValue', () => {
+	test('an empty value is rejected only for a required variable', () => {
+		assert.ok(validateVariableValue('String', '', true));
+		assert.strictEqual(validateVariableValue('String', '', false), undefined);
+		assert.strictEqual(validateVariableValue('Int', '', false), undefined);
+	});
+	test('Int accepts only whole numbers', () => {
+		assert.strictEqual(validateVariableValue('Int', '-7', true), undefined);
+		assert.ok(validateVariableValue('Int', 'abc', true));
+		assert.ok(validateVariableValue('Int', '1.5', true));
+	});
+	test('Float accepts only numbers', () => {
+		assert.strictEqual(validateVariableValue('Float', '1.5', true), undefined);
+		assert.ok(validateVariableValue('Float', 'abc', false));
+		assert.ok(validateVariableValue('Float', ' ', false));
+	});
+	test('other types accept any text', () => {
+		assert.strictEqual(validateVariableValue('String', 'abc', true), undefined);
+	});
+});
+
+suite('promptForVariables', () => {
+	const original = vscode.window.showInputBox;
+	teardown(() => { (vscode.window as any).showInputBox = original; });
+
+	function answer(values: (string | undefined)[]) {
+		(vscode.window as any).showInputBox = async () => values.shift();
+	}
+
+	test('leaves out optional variables left empty', async () => {
+		answer(['', '5']);
+		const result = await promptForVariables([{ name: 'name', type: 'String' }, { name: 'limit', type: 'Int' }]);
+		assert.deepStrictEqual(result, { limit: 5 });
+	});
+	test('returns undefined when a prompt is cancelled', async () => {
+		answer([undefined]);
+		assert.strictEqual(await promptForVariables([{ name: 'name', type: 'String' }], true), undefined);
 	});
 });

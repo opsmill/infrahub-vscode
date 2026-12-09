@@ -5,7 +5,7 @@ import { YamlDefinitionProvider } from './YamlDefinitionProvider';
 import { YamlDocumentSymbolProvider } from './YamlDocumentSymbolProvider';
 
 // Import Tree Views
-import { InfrahubServerTreeViewProvider, InfrahubServer } from './treeview/InfrahubServerTreeViewProvider';
+import { InfrahubServerTreeViewProvider, API_TIMEOUT_MS } from './treeview/InfrahubServerTreeViewProvider';
 import { InfrahubYamlTreeItem, infrahubTreeViewProvider } from './treeview/infrahubYamlTreeViewProvider';
 import { InfrahubSchemaProvider, InfrahubSchemaTreeItem } from './treeview/infrahubSchemaTreeViewProvider';
 
@@ -15,7 +15,7 @@ import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
 import { executeInfrahubGraphQLQuery, checkAllSchemaFiles, loadAllSchemaFiles, checkSchemaFile, loadSchemaFile, runTransformCommand, visualizeSchemaCommand } from './common/commands';
 import { newBranchCommand, deleteBranchCommand } from './common/commands';
 import { InfrahubctlChecker } from './common/infrahubctlChecker';
-import { getServers } from './common/utilities';
+import { getServers, withTimeout } from './common/utilities';
 let statusBar: vscode.StatusBarItem;
 let infrahubctlStatusBar: vscode.StatusBarItem;
 let infrahubctlChecker: InfrahubctlChecker;
@@ -55,9 +55,14 @@ export function activate(context: vscode.ExtensionContext) {
 	const InfrahubYamlTreeViewProvider = new infrahubTreeViewProvider(context);
 	const InfrahubSchemaTreeViewProvider = new InfrahubSchemaProvider(context);
 	const serverTreeView = vscode.window.createTreeView('infrahubServerTreeView', { treeDataProvider: InfrahubServerTreeView });
-	context.subscriptions.push(serverTreeView);
-	vscode.window.registerTreeDataProvider('infrahubYamlTreeView', InfrahubYamlTreeViewProvider);
-	vscode.window.registerTreeDataProvider('infrahubSchemaTreeView', InfrahubSchemaTreeViewProvider);
+	context.subscriptions.push(
+		serverTreeView,
+		vscode.window.registerTreeDataProvider('infrahubYamlTreeView', InfrahubYamlTreeViewProvider),
+		vscode.window.registerTreeDataProvider('infrahubSchemaTreeView', InfrahubSchemaTreeViewProvider),
+		InfrahubServerTreeView,
+		InfrahubYamlTreeViewProvider,
+		InfrahubSchemaTreeViewProvider,
+	);
 	// Only poll the servers while the Infrahub Servers view is visible
 	const serverTreeTimer = setInterval(() => {
 		if (serverTreeView.visible) {
@@ -155,6 +160,7 @@ export function activate(context: vscode.ExtensionContext) {
 	statusBar.tooltip = 'Infrahub Server';
 	statusBar.show();
 	context.subscriptions.push(statusBar);
+	updateServerInfo();
 	const serverInfoTimer = setInterval(() => updateServerInfo(), 10000);
 	context.subscriptions.push({ dispose: () => clearInterval(serverInfoTimer) });
 
@@ -186,7 +192,13 @@ function resolveSchemaFilePath(uri: unknown, action: 'check' | 'load'): string |
 	return filePath;
 }
 
+// True while a status bar version request is waiting, so the timer does not start another one
+let serverInfoPending = false;
+
 async function updateServerInfo(): Promise<void> {
+	if (serverInfoPending) {
+		return;
+	}
 	const servers = getServers();
 	const firstServer = servers.length > 0 ? servers[0] : null;
 	if (!firstServer || !firstServer.address) {
@@ -194,6 +206,7 @@ async function updateServerInfo(): Promise<void> {
 		statusBar.backgroundColor = new vscode.ThemeColor('statusBar.noFolderBackground');
 		return;
 	}
+	serverInfoPending = true;
 	try {
 		const options: InfrahubClientOptions = { address: firstServer.address };
 		if (firstServer.api_token) {
@@ -203,12 +216,14 @@ async function updateServerInfo(): Promise<void> {
 			options.tls = { rejectUnauthorized: false };
 		}
 		const client = new InfrahubClient(options);
-		const version = await client.getVersion();
+		const version = await withTimeout(client.getVersion(), API_TIMEOUT_MS, `Timeout after ${API_TIMEOUT_MS}ms`);
 		statusBar.text = `Infrahub: v${version} (${firstServer.name})`;
 		statusBar.backgroundColor = new vscode.ThemeColor('statusBar.background');
 	} catch (err) {
 		statusBar.text = 'Infrahub: Server unreachable';
 		statusBar.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
+	} finally {
+		serverInfoPending = false;
 	}
 }
 

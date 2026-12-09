@@ -30,6 +30,10 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
     readonly onDidChangeTreeData: vscode.Event<InfrahubSchemaTreeItem | undefined | void> =
         this._onDidChangeTreeData.event;
 
+    dispose(): void {
+        this._onDidChangeTreeData.dispose();
+    }
+
     constructor(context: vscode.ExtensionContext) {
         const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         if (workspaceRoot) {

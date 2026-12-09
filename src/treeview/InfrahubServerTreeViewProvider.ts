@@ -1,21 +1,9 @@
 import * as vscode from 'vscode';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
-import { getServers } from '../common/utilities';
+import { getServers, withTimeout } from '../common/utilities';
 
 // Timeout for API calls in milliseconds
-const API_TIMEOUT_MS = 5000;
-
-/**
- * Wraps a promise with a timeout
- */
-function withTimeout<T>(promise: Promise<T>, ms: number, errorMessage: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(errorMessage)), ms)
-    )
-  ]);
-}
+export const API_TIMEOUT_MS = 5000;
 
 // infrahub-sdk does not export BranchResponse from its main entry point, so take it from the public client type.
 type BranchResponse = Awaited<ReturnType<InfrahubClient['branch']['create']>>;
@@ -29,7 +17,7 @@ interface InfrahubServer {
 
 export { InfrahubServer };
 
-export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<InfrahubServerItem> {
+export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<InfrahubServerItem>, vscode.Disposable {
   private _onDidChangeTreeData: vscode.EventEmitter<InfrahubServerItem | undefined | void> = new vscode.EventEmitter<InfrahubServerItem | undefined | void>();
   readonly onDidChangeTreeData: vscode.Event<InfrahubServerItem | undefined | void> = this._onDidChangeTreeData.event;
 
@@ -42,6 +30,7 @@ export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<I
     context.subscriptions.push(
       vscode.workspace.onDidChangeConfiguration(e => {
         if (e.affectsConfiguration('infrahub-vscode.servers')) {
+          this.refreshServers();
           this.refresh();
         }
       })
@@ -68,8 +57,11 @@ export class InfrahubServerTreeViewProvider implements vscode.TreeDataProvider<I
   }
 
   refresh(): void {
-    this.refreshServers();
     this._onDidChangeTreeData.fire();
+  }
+
+  dispose(): void {
+    this._onDidChangeTreeData.dispose();
   }
 
   getTreeItem(element: InfrahubServerItem): vscode.TreeItem {

@@ -240,7 +240,7 @@ export interface ServerPromptResult {
 /**
  * Replaces each `${env:VAR_NAME}` in a value with that environment variable, or '' when it is not set.
  */
-function substituteEnvVariables(value: string): string {
+export function substituteEnvVariables(value: string): string {
     return value.replace(/\$\{env:([A-Za-z0-9_]+)\}/g, (_, envVar) => process.env[envVar] || '');
 }
 

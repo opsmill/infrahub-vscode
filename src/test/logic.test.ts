@@ -3,9 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { castVariableValue, parseGraphQLQuery } from '../common/infrahub';
-import { escapeHtml } from '../common/utilities';
+import { escapeHtml, substituteEnvVariables } from '../common/utilities';
 import { buildTransformCommandArgs } from '../common/commands';
-import { InfrahubServerTreeViewProvider } from '../treeview/InfrahubServerTreeViewProvider';
 
 suite('parseGraphQLQuery', () => {
 	let dir: string;
@@ -62,9 +61,7 @@ suite('castVariableValue', () => {
 });
 
 suite('${env:VAR} substitution', () => {
-	// ponytail: private method, reached through the prototype so the provider needs no change
-	const substitute = (value: string): string =>
-		InfrahubServerTreeViewProvider.prototype['substituteVariables'].call(undefined, value);
+	const substitute = substituteEnvVariables;
 	const saved = { ...process.env };
 	teardown(() => { process.env = { ...saved }; });
 

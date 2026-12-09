@@ -9,3 +9,27 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
+
+# Repository and development files: not part of the extension. `.claude/`
+# holds directory symlinks, which the packager in the publish workflow
+# refuses ("not a file"), so it must stay excluded.
+.claude/**
+.specify/**
+.github/**
+.vale/**
+.vale.ini
+dev/**
+docs/**
+changelog/**
+scripts/**
+AGENTS.md
+CLAUDE.md
+CONTRIBUTING.md
+tasks.py
+pyproject.toml
+poetry.lock
+uv.lock
+towncrier.toml
+.markdownlint.yaml
+.pylintrc
+.yamllint.yml

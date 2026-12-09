@@ -62,7 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The extension is now bundled into one file with esbuild, and the published package no longer contains the `node_modules` folder. ([#134](https://github.com/opsmill/infrahub-vscode/issues/134))
 - Release preparation works out the version from the `changes/*` labels again, the release bump label check runs on pull requests, and the `ci/skip-changelog` label is defined in `.github/labels.yml` so the label sync keeps it.
 - Repository and development files, such as `.claude/`, `dev/` and `docs/`, are left out of the published extension package. The `.claude/commands` directory symlink made the v1.1.0 publish fail.
-- The development build: `npm run watch` rebuilds the `dist/` bundle that the extension runs from, and the tests load the bundle. `@vscode/test-electron` is updated to 3.1, so the tests run on macOS with VS Code 1.150.
+- `npm run watch` now rebuilds the `dist/` bundle that the extension runs from, and a test loads the bundle. `@vscode/test-electron` is updated to 3.1, so the tests run on macOS with VS Code 1.150.
 
 ## [1.1.0](https://github.com/opsmill/infrahub-vscode/tree/v1.1.0) - 2026-12-09
 

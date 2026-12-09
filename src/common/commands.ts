@@ -127,7 +127,8 @@ export async function deleteBranchCommand(branchItem: any, provider: { refresh?:
         }
         branchItem = { ...pick.branch, client: result.client };
     }
-    if (branchItem.defaultBranch) {
+    // Tree items carry defaultBranch; branches picked from the quick pick are SDK objects with is_default.
+    if (branchItem.defaultBranch || branchItem.is_default) {
         showError('Cannot delete the default branch.');
         return;
     }

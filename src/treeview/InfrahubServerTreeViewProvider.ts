@@ -219,7 +219,7 @@ class Branch extends InfrahubServerItem {
     );
     this.id = branch.id;
     this.syncWithGit = !!branch.sync_with_git;
-    this.defaultBranch = (branch.name.toLowerCase() === 'main');
+    this.defaultBranch = !!branch.is_default;
     this.tooltip = `Infrahub Branch: ${branch.name}`;
     this.description = this.syncWithGit ? "synced" : "local";
     if (this.defaultBranch) {

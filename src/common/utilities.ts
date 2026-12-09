@@ -97,6 +97,11 @@ export async function runInfrahubctlInTerminal(
         }
         if (selectedBranch?.serverAddress) {
             env['INFRAHUB_ADDRESS'] = selectedBranch.serverAddress;
+            // Turn off certificate checks for this terminal only, never for the extension host
+            const servers = vscode.workspace.getConfiguration('infrahub-vscode').get<any[]>('servers', []);
+            if (servers.some(s => s.address === selectedBranch.serverAddress && s.tls_insecure === true)) {
+                env['INFRAHUB_TLS_INSECURE'] = 'true';
+            }
         }
 
         // Get active Python environment and resolve infrahubctl path
@@ -249,6 +254,9 @@ export async function getServerPrompt(): Promise<ServerPromptResult | undefined>
     const options: InfrahubClientOptions = { address: pick.server.address };
     if (pick.server.api_token) {
         options.token = pick.server.api_token;
+    }
+    if (pick.server.tls_insecure) {
+        options.tls = { rejectUnauthorized: false };
     }
     return {
         client: new InfrahubClient(options),

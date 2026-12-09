@@ -313,6 +313,18 @@ export async function loadSchemaFile(filePath: string) {
  * Runs a transform (Jinja2 or Python) from the Infrahub YAML tree item.
  * Prompts for branch selection and any required variables.
  */
+/**
+ * Builds the infrahubctl arguments for Run Transform: `render` for jinja, `transform` for python.
+ * Returns undefined for any other transform type.
+ */
+export function buildTransformCommandArgs(transformType: string, transformationName: string, variables: string[], branchName: string): string | undefined {
+    const subcommand = transformType === 'jinja' ? 'render' : transformType === 'python' ? 'transform' : undefined;
+    if (!subcommand) {
+        return undefined;
+    }
+    return [subcommand, transformationName, ...variables, `--branch "${branchName}"`].join(' ');
+}
+
 export async function runTransformCommand(item: InfrahubYamlTreeItem): Promise<void> {
     if (!item || !item.transformation?.name) {
         vscode.window.showErrorMessage('No transform selected or transformation name not found.');
@@ -372,29 +384,14 @@ export async function runTransformCommand(item: InfrahubYamlTreeItem): Promise<v
         }
     }
 
-    // Build the command based on transform type
-    const branchArg = `--branch "${branchResult.branch.name}"`;
-    const variablesArg = variables.length > 0 ? variables.join(' ') : '';
-
-    let commandArgs: string;
-    let actionDescription: string;
-
-    if (transformType === 'jinja') {
-        // Use render command for jinja transforms
-        commandArgs = variablesArg
-            ? `render ${transformationName} ${variablesArg} ${branchArg}`.trim()
-            : `render ${transformationName} ${branchArg}`.trim();
-        actionDescription = `Rendering jinja transform: ${transformationName}`;
-    } else if (transformType === 'python') {
-        // Use transform command for python transforms
-        commandArgs = variablesArg
-            ? `transform ${transformationName} ${variablesArg} ${branchArg}`.trim()
-            : `transform ${transformationName} ${branchArg}`.trim();
-        actionDescription = `Running python transform: ${transformationName}`;
-    } else {
+    const commandArgs = buildTransformCommandArgs(transformType, transformationName, variables, branchResult.branch.name);
+    if (!commandArgs) {
         vscode.window.showErrorMessage(`Unknown transform type: ${transformType}. Expected 'jinja' or 'python'.`);
         return;
     }
+    const actionDescription = transformType === 'jinja'
+        ? `Rendering jinja transform: ${transformationName}`
+        : `Running python transform: ${transformationName}`;
 
     await runInfrahubctlInTerminal(
         commandArgs,

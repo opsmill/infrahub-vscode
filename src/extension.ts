@@ -10,12 +10,13 @@ import { InfrahubYamlTreeItem, infrahubTreeViewProvider } from './treeview/infra
 import { InfrahubSchemaProvider, InfrahubSchemaTreeItem } from './treeview/infrahubSchemaTreeViewProvider';
 
 // Extension Utilities
-import { openFileAtLocation } from './common/infrahub';
+import { openFileAtLocation, isInSchemaDirectory } from './common/infrahub';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
 import { executeInfrahubGraphQLQuery, checkAllSchemaFiles, loadAllSchemaFiles, checkSchemaFile, loadSchemaFile, runTransformCommand, visualizeSchemaCommand } from './common/commands';
 import { newBranchCommand, deleteBranchCommand } from './common/commands';
 import { InfrahubctlChecker } from './common/infrahubctlChecker';
 import { getServers, withTimeout } from './common/utilities';
+const INFRAHUB_SCHEMA_URL = 'https://schema.infrahub.app/infrahub/schema/latest.json';
 let statusBar: vscode.StatusBarItem;
 let infrahubctlStatusBar: vscode.StatusBarItem;
 let infrahubctlChecker: InfrahubctlChecker;
@@ -48,12 +49,14 @@ export function activate(context: vscode.ExtensionContext) {
 		)
 	);
 
+	registerSchemaValidation();
+
 	// ===============================================
 	// Register custom treeviews
 	// ===============================================
 	const InfrahubServerTreeView = new InfrahubServerTreeViewProvider(context);
 	const InfrahubYamlTreeViewProvider = new infrahubTreeViewProvider(context);
-	const InfrahubSchemaTreeViewProvider = new InfrahubSchemaProvider(context);
+	const InfrahubSchemaTreeViewProvider = new InfrahubSchemaProvider();
 	const serverTreeView = vscode.window.createTreeView('infrahubServerTreeView', { treeDataProvider: InfrahubServerTreeView });
 	context.subscriptions.push(
 		serverTreeView,
@@ -171,6 +174,28 @@ export function activate(context: vscode.ExtensionContext) {
 	// Re-check infrahubctl status every 30 seconds (matches the checker's cache duration)
 	const infrahubctlTimer = setInterval(() => updateInfrahubctlStatus(), 30000);
 	context.subscriptions.push({ dispose: () => clearInterval(infrahubctlTimer) });
+}
+
+/**
+ * Asks the Red Hat YAML extension to validate the YAML files under `schemaDirectory` against the
+ * Infrahub schema. The setting is read for each file, so a change to it applies without a reload
+ * and no `yaml.schemas` setting is written.
+ */
+async function registerSchemaValidation(): Promise<void> {
+	try {
+		const yamlApi = await vscode.extensions.getExtension('redhat.vscode-yaml')?.activate();
+		yamlApi?.registerContributor(
+			'infrahub',
+			(resource: string) => {
+				const uri = vscode.Uri.parse(resource);
+				return uri.scheme === 'file' && isInSchemaDirectory(uri.fsPath) ? INFRAHUB_SCHEMA_URL : undefined;
+			},
+			// Only called for URIs with the 'infrahub' scheme, which this contributor never returns
+			() => '',
+		);
+	} catch (error) {
+		console.error('Failed to register schema validation with the YAML extension:', error);
+	}
 }
 
 /**

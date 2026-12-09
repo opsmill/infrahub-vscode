@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { YAMLSequence, YamlMap, load } from 'yaml-ast-parser';
-import { findSchemaFiles } from '../common/infrahub';
+import { findSchemaFiles, getSchemaDirectoryPath } from '../common/infrahub';
 import { yamlTooltip } from './infrahubYamlTreeViewProvider';
 
 export class InfrahubSchemaTreeItem extends vscode.TreeItem {
@@ -25,36 +25,42 @@ export class InfrahubSchemaTreeItem extends vscode.TreeItem {
 
 export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubSchemaTreeItem> {
     private schemaWatcher: vscode.FileSystemWatcher | undefined;
+    private configListener: vscode.Disposable;
     private _onDidChangeTreeData: vscode.EventEmitter<InfrahubSchemaTreeItem | undefined | void> =
         new vscode.EventEmitter<InfrahubSchemaTreeItem | undefined | void>();
     readonly onDidChangeTreeData: vscode.Event<InfrahubSchemaTreeItem | undefined | void> =
         this._onDidChangeTreeData.event;
 
     dispose(): void {
+        this.schemaWatcher?.dispose();
+        this.configListener.dispose();
         this._onDidChangeTreeData.dispose();
     }
 
-    constructor(context: vscode.ExtensionContext) {
-        const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-        if (workspaceRoot) {
-            const config = vscode.workspace.getConfiguration('infrahub-vscode');
-            const schemaDirectory = config.get<string>('schemaDirectory', 'schemas');
-            const schemaDirPath = path.isAbsolute(schemaDirectory)
-                ? schemaDirectory
-                : path.join(workspaceRoot, schemaDirectory);
-
-            // Dispose previous watcher if any
-            if (this.schemaWatcher) {
-                this.schemaWatcher.dispose();
+    constructor() {
+        this.watchSchemaDirectory();
+        this.configListener = vscode.workspace.onDidChangeConfiguration(e => {
+            if (e.affectsConfiguration('infrahub-vscode.schemaDirectory')) {
+                this.watchSchemaDirectory();
+                this.refresh();
             }
-            this.schemaWatcher = vscode.workspace.createFileSystemWatcher(
-                new vscode.RelativePattern(schemaDirPath, '**/*.{yml,yaml}')
-            );
-            this.schemaWatcher.onDidChange(() => this.refresh());
-            this.schemaWatcher.onDidCreate(() => this.refresh());
-            this.schemaWatcher.onDidDelete(() => this.refresh());
-            context.subscriptions.push(this.schemaWatcher);
+        });
+    }
+
+    /** (Re)creates the file watcher for the folder in the `schemaDirectory` setting. */
+    private watchSchemaDirectory(): void {
+        this.schemaWatcher?.dispose();
+        this.schemaWatcher = undefined;
+        const schemaDirPath = getSchemaDirectoryPath();
+        if (!schemaDirPath) {
+            return;
         }
+        this.schemaWatcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}')
+        );
+        this.schemaWatcher.onDidChange(() => this.refresh());
+        this.schemaWatcher.onDidCreate(() => this.refresh());
+        this.schemaWatcher.onDidDelete(() => this.refresh());
     }
 
     refresh(): void {

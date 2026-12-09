@@ -33,7 +33,7 @@ The Infrahub VSCode Extension streamlines infrastructure-as-code development by 
 
 ### 📝 YAML Intelligence
 
-- Schema-aware YAML validation for `models/` and `schemas/` directories
+- Schema-aware YAML validation for the files in the `schemaDirectory` folder (default `schemas/`)
 - Go-to-definition support for schema references
 - Document outline/symbols for easy navigation
 - Syntax highlighting and error detection

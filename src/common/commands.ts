@@ -61,7 +61,13 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
 
     console.info('Executing GraphQL Query - ' + item.label + ' on branch ' + branch.name);
     console.info(gqlQuery);
-    const queryResult = await client.executeGraphQL(gqlQuery, gqlVarsFilled);
+    let queryResult;
+    try {
+        queryResult = await client.executeGraphQL(gqlQuery, gqlVarsFilled, branch.name);
+    } catch (err) {
+        showError(`Failed to execute GraphQL query ${item.label} on branch ${branch.name}: ${err instanceof Error ? err.message : String(err)}`, err);
+        return;
+    }
     console.info('result:', queryResult);
 
     // --- Uniqueness key includes server address, branch.name, and item.label ---

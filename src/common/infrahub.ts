@@ -4,18 +4,38 @@ import { parse } from 'graphql';
 import * as path from 'path';
 
 /**
+ * Returns the absolute path of the `schemaDirectory` setting, or undefined when a relative
+ * path is set and no workspace folder is open.
+ */
+export function getSchemaDirectoryPath(): string | undefined {
+    const schemaDirectory = vscode.workspace.getConfiguration('infrahub-vscode').get<string>('schemaDirectory', 'schemas');
+    if (path.isAbsolute(schemaDirectory)) {
+        return schemaDirectory;
+    }
+    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return workspaceRoot ? path.join(workspaceRoot, schemaDirectory) : undefined;
+}
+
+/**
+ * Returns true when the file is a YAML file under the `schemaDirectory` setting.
+ */
+export function isInSchemaDirectory(filePath: string): boolean {
+    const schemaDirPath = getSchemaDirectoryPath();
+    if (!schemaDirPath || !/\.ya?ml$/i.test(filePath)) {
+        return false;
+    }
+    const relative = path.relative(schemaDirPath, filePath);
+    return relative !== '' && relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative);
+}
+
+/**
  * Returns the paths of all YAML files under the `schemaDirectory` setting.
  */
 export async function findSchemaFiles(): Promise<string[]> {
-    const config = vscode.workspace.getConfiguration('infrahub-vscode');
-    const schemaDirectory = config.get<string>('schemaDirectory', 'schemas');
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!workspaceRoot) {
+    const schemaDirPath = getSchemaDirectoryPath();
+    if (!schemaDirPath) {
         return [];
     }
-    const schemaDirPath = path.isAbsolute(schemaDirectory)
-        ? schemaDirectory
-        : path.join(workspaceRoot, schemaDirectory);
     const uris = await vscode.workspace.findFiles(
         new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}'),
     );

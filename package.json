@@ -95,17 +95,6 @@
         }
       }
     },
-    "yamlValidation": [
-      {
-        "fileMatch": [
-          "models/**/*.yml",
-          "models/**/*.yaml",
-          "schemas/**/*.yml",
-          "schemas/**/*.yaml"
-        ],
-        "url": "https://schema.infrahub.app/infrahub/schema/latest.json"
-      }
-    ],
     "commands": [
       {
         "command": "infrahub.editInfrahubYaml",

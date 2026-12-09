@@ -72,6 +72,36 @@ export async function promptBranchAndRunInfrahubctl(
 
 
 /**
+ * Builds the environment for an infrahubctl run: a copy of the extension host environment with
+ * INFRAHUB_API_TOKEN, INFRAHUB_ADDRESS and INFRAHUB_TLS_INSECURE set from the selected server only.
+ * An INFRAHUB_API_TOKEN inherited from the shell is removed, so another server's token is never sent.
+ */
+export function buildInfrahubctlEnv(
+    selectedBranch?: { serverAddress?: string, token?: string },
+    baseEnv: NodeJS.ProcessEnv = process.env
+): { [key: string]: string } {
+    const env: { [key: string]: string } = {};
+    for (const [key, val] of Object.entries(baseEnv)) {
+        if (typeof val === 'string') {
+            env[key] = val;
+        }
+    }
+    delete env['INFRAHUB_API_TOKEN'];
+    if (selectedBranch?.token) {
+        env['INFRAHUB_API_TOKEN'] = selectedBranch.token;
+    }
+    if (selectedBranch?.serverAddress) {
+        env['INFRAHUB_ADDRESS'] = selectedBranch.serverAddress;
+        // Turn off certificate checks for this terminal only, never for the extension host.
+        // getServers() resolves ${env:VAR_NAME}, so the address matches the one the user selected.
+        if (getServers().some(s => s.address === selectedBranch.serverAddress && s.tls_insecure === true)) {
+            env['INFRAHUB_TLS_INSECURE'] = 'true';
+        }
+    }
+    return env;
+}
+
+/**
  * Runs an infrahubctl command in a VS Code terminal, using the infrahubctlPath setting or the active Python environment.
  * The command runs as a task with a ProcessExecution, so no shell parses it: each entry in
  * commandArgs reaches infrahubctl as one literal argument, whatever shell the user has.
@@ -85,26 +115,7 @@ export async function runInfrahubctlInTerminal(
     selectedBranch?: { serverAddress?: string, token?: string }
 ) {
     try {
-        // Copy string values from process.env for terminal environment
-        const env: { [key: string]: string } = {};
-        for (const key of Object.keys(process.env)) {
-            const val = process.env[key];
-            if (typeof val === 'string') {
-                env[key] = val;
-            }
-        }
-        // Set Infrahub environment variables if available
-        if (selectedBranch?.token) {
-            env['INFRAHUB_API_TOKEN'] = selectedBranch.token;
-        }
-        if (selectedBranch?.serverAddress) {
-            env['INFRAHUB_ADDRESS'] = selectedBranch.serverAddress;
-            // Turn off certificate checks for this terminal only, never for the extension host
-            const servers = vscode.workspace.getConfiguration('infrahub-vscode').get<any[]>('servers', []);
-            if (servers.some(s => s.address === selectedBranch.serverAddress && s.tls_insecure === true)) {
-                env['INFRAHUB_TLS_INSECURE'] = 'true';
-            }
-        }
+        const env = buildInfrahubctlEnv(selectedBranch);
 
         // Resolve infrahubctl the same way as the availability check (honours infrahub-vscode.infrahubctlPath)
         const infrahubctlPath = (await new InfrahubctlChecker().getInfrahubctlPath()) ?? 'infrahubctl';
@@ -181,7 +192,7 @@ export async function getBranchPrompt(serverItem?: { client: InfrahubClient; nam
         client = serverItem.client;
         // Get server info from the serverItem (tree view item has name and url properties)
         serverName = serverItem.name || 'Unknown Server';
-        serverAddress = serverItem.url || (client as any).baseUrl || '';
+        serverAddress = serverItem.url || '';
         token = serverItem.token;
     } else {
         const serverResult = await getServerPrompt();

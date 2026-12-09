@@ -1,1 +1,0 @@
-Release preparation works out the version from the `changes/*` labels again, the release bump label check runs on pull requests, and the `ci/skip-changelog` label is defined in `.github/labels.yml` so the label sync keeps it.

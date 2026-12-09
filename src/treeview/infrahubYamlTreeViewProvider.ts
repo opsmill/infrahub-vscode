@@ -1,6 +1,3 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
-// Licensed under the MIT License.
-
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import { fileExists } from '../common/utilities';
@@ -153,7 +150,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
                         title: 'Edit in .infrahub.yml',
                         arguments: [treeItem],
                     };
-                    console.log(treeItem);
                     return treeItem;
                 });
                 return items;
@@ -229,7 +225,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         // Apply key-specific processing
         await this.applyKeySpecificProcessing(itemNode, key, item, ast, file_path);
 
-        console.log(`Infrahub: Created tree item for value: ${label} at line ${line}`, itemNode);
         return itemNode;
     }
 
@@ -314,7 +309,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         itemNode.gqlFilePath = absolutePath;
         itemNode.gqlInfo = await parseGraphQLQuery(absolutePath);
         itemNode.contextValue = 'queries';
-        console.log('Parsed GraphQL query variables:', itemNode.gqlInfo);
     }
 
     /**
@@ -362,7 +356,6 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
             itemNode.label = `${itemNode.label} (${itemNode.transform_type})`;
         }
         
-        console.log('Determined transformation and type:', itemNode);
     }
 
     /**

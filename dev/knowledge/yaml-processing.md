@@ -30,11 +30,13 @@ The extension registers YAML validation rules in `package.json`:
 
 This works with the `redhat.vscode-yaml` extension (declared as an `extensionDependency`) to provide inline validation.
 
+The `fileMatch` patterns are static: `contributes` in `package.json` cannot read settings, so they do not follow `infrahub-vscode.schemaDirectory`. Users with another schema directory add it to the `yaml.schemas` setting (documented in `docs/docs/reference/commands-settings.mdx`).
+
 ## Schema File Discovery
 
 `common/infrahub.ts:findSchemaFiles()` discovers schema files:
 1. Reads `schemaDirectory` setting
-2. Globs for `*.yml` and `*.yaml` files
+2. Finds `*.yml` and `*.yaml` files in that directory with `vscode.workspace.findFiles`
 3. Returns file paths for schema operations
 
 ## Go-to-Definition

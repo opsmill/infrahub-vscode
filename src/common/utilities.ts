@@ -109,7 +109,6 @@ export async function runInfrahubctlInTerminal(
         // Resolve infrahubctl the same way as the availability check (honours infrahub-vscode.infrahubctlPath)
         const infrahubctlPath = (await new InfrahubctlChecker().getInfrahubctlPath()) ?? 'infrahubctl';
         console.log('Using infrahubctl at:', infrahubctlPath);
-        console.log(selectedBranch);
 
         // Use server address for terminal uniqueness
         const terminalName = `Infrahubctl-${selectedBranch?.serverAddress || 'default'}`;

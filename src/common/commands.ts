@@ -21,7 +21,6 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
         vscode.window.showErrorMessage('No GraphQL query information available for this item.');
         return;
     }
-    console.info('GQL Query Info: ', item);
     let gqlVarsFilled = {};
     if (item.gqlInfo['required']) {
         const required = await promptForVariables(item.gqlInfo['required'], true);
@@ -37,7 +36,6 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
         }
         gqlVarsFilled = { ...gqlVarsFilled, ...optional };
     }
-    console.info('gqlVarsFilled:', gqlVarsFilled);
 
     // Prompt for server and branch selection
     const branchResult = await getBranchPrompt();
@@ -63,7 +61,6 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
     }
 
     console.info('Executing GraphQL Query - ' + item.label + ' on branch ' + branch.name);
-    console.info(gqlQuery);
     let queryResult;
     try {
         queryResult = await client.executeGraphQL(gqlQuery, gqlVarsFilled, branch.name);
@@ -71,7 +68,6 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
         showError(`Failed to execute GraphQL query ${item.label} on branch ${branch.name}: ${err instanceof Error ? err.message : String(err)}`, err);
         return;
     }
-    console.info('result:', queryResult);
 
     // --- Uniqueness key includes server address, branch.name, and item.label ---
     const panelKey = `${item.label}::${branch.name}::${serverAddress}`;

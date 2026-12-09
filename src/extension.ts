@@ -10,7 +10,7 @@ import { InfrahubYamlTreeItem, infrahubTreeViewProvider } from './treeview/infra
 import { InfrahubSchemaProvider, InfrahubSchemaTreeItem } from './treeview/infrahubSchemaTreeViewProvider';
 
 // Extension Utilities
-import { openFileAtLocation, searchForConfigSchemaFiles } from './common/infrahub';
+import { openFileAtLocation } from './common/infrahub';
 import { InfrahubClient, InfrahubClientOptions } from 'infrahub-sdk';
 import { executeInfrahubGraphQLQuery, checkAllSchemaFiles, loadAllSchemaFiles, checkSchemaFile, loadSchemaFile, runTransformCommand, visualizeSchemaCommand } from './common/commands';
 import { newBranchCommand, deleteBranchCommand } from './common/commands';
@@ -30,12 +30,11 @@ export function activate(context: vscode.ExtensionContext) {
 	// Check infrahubctl availability and store in extension context
 	checkAndStoreInfrahubctlAvailability(context);
 
-	const schemaDirectory = vscode.workspace.getConfiguration().get<string>('infrahub-vscode.schemaDirectory', '');
 	// ===============================================
 	// Register the definition provider for yaml files
 	// ===============================================
 	const yamlSelector: vscode.DocumentSelector = { language: 'yaml', scheme: 'file' };
-	const provider = new YamlDefinitionProvider(schemaDirectory);
+	const provider = new YamlDefinitionProvider();
 	context.subscriptions.push(
 		vscode.languages.registerDefinitionProvider(yamlSelector, provider)
 	);
@@ -71,11 +70,6 @@ export function activate(context: vscode.ExtensionContext) {
 	// Register custom commands
 	// ===============================================
 	context.subscriptions.push(
-		vscode.commands.registerCommand('infrahub.searchSchemaFiles', () => {
-			searchForConfigSchemaFiles();
-		}),
-	);
-	context.subscriptions.push(
 		vscode.commands.registerCommand('infrahub.checkAllSchemaFiles', async () => {
 			await checkAllSchemaFiles();
 		}),
@@ -87,50 +81,18 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 	context.subscriptions.push(
 		vscode.commands.registerCommand('infrahub.checkSchemaFile', async (uri) => {
-			// Check if a URI was passed (from explorer/context)
-			let filePath: string | undefined;
-			if (uri && uri.fsPath) {
-				filePath = uri.fsPath;
-			} else if (uri instanceof InfrahubSchemaTreeItem) {
-				// If the command is called from the schema tree view, use the item's filePath
-				filePath = uri.filePath;
-			} else {
-				// If not from explorer/context, try to get the active editor's file path
-				const activeEditor = vscode.window.activeTextEditor;
-				if (activeEditor) {
-					filePath = activeEditor.document.uri.fsPath;
-				}
+			const filePath = resolveSchemaFilePath(uri, 'check');
+			if (filePath) {
+				await checkSchemaFile(filePath);
 			}
-
-			if (!filePath) {
-				vscode.window.showWarningMessage('No file selected or active to check schema.');
-				return;
-			}
-			await checkSchemaFile(filePath);
 		}),
 	);
 	context.subscriptions.push(
 		vscode.commands.registerCommand('infrahub.loadSchemaFile', async (uri) => {
-			// Check if a URI was passed (from explorer/context)
-			let filePath: string | undefined;
-			if (uri && uri.fsPath) {
-				filePath = uri.fsPath;
-			} else if (uri instanceof InfrahubSchemaTreeItem) {
-				// If the command is called from the schema tree view, use the item's filePath
-				filePath = uri.filePath;
-			} else {
-				// If not from explorer/context, try to get the active editor's file path
-				const activeEditor = vscode.window.activeTextEditor;
-				if (activeEditor) {
-					filePath = activeEditor.document.uri.fsPath;
-				}
+			const filePath = resolveSchemaFilePath(uri, 'load');
+			if (filePath) {
+				await loadSchemaFile(filePath);
 			}
-
-			if (!filePath) {
-				vscode.window.showWarningMessage('No file selected or active to check schema.');
-				return;
-			}
-			await loadSchemaFile(filePath);
 		}),
 	);
 	context.subscriptions.push(
@@ -205,6 +167,25 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push({ dispose: () => clearInterval(infrahubctlTimer) });
 }
 
+/**
+ * Returns the schema file a command runs on: the explorer item, the schema tree item or the active editor.
+ * Shows a warning and returns undefined when there is none.
+ */
+function resolveSchemaFilePath(uri: unknown, action: 'check' | 'load'): string | undefined {
+	let filePath: string | undefined;
+	if (uri instanceof vscode.Uri) {
+		filePath = uri.fsPath;
+	} else if (uri instanceof InfrahubSchemaTreeItem) {
+		filePath = uri.filePath;
+	} else {
+		filePath = vscode.window.activeTextEditor?.document.uri.fsPath;
+	}
+	if (!filePath) {
+		vscode.window.showWarningMessage(`No file selected or active to ${action} schema.`);
+	}
+	return filePath;
+}
+
 async function updateServerInfo(): Promise<void> {
 	const servers = getServers();
 	const firstServer = servers.length > 0 ? servers[0] : null;
@@ -239,7 +220,7 @@ async function checkAndStoreInfrahubctlAvailability(context: vscode.ExtensionCon
 		const result = await infrahubctlChecker.checkInfrahubctlAvailability();
 		context.globalState.update('infrahubctlAvailable', result.isAvailable);
 		context.globalState.update('infrahubctlCheckResult', result);
-		console.log('Infrahubctl check result:', result);
+		console.log('Infrahubctl available:', result.isAvailable);
 	} catch (error) {
 		console.error('Failed to check infrahubctl availability:', error);
 		context.globalState.update('infrahubctlAvailable', false);

@@ -293,13 +293,6 @@
           "command": "infrahub.loadSchemaFile",
           "group": "navigation"
         }
-      ],
-      "editor/title": [
-        {
-          "command": "infrahub.editInfrahubYaml",
-          "when": "view == infrahubSchemaTreeView",
-          "group": "inline"
-        }
       ]
     },
     "extensionDependencies": [
@@ -313,13 +306,12 @@
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",
-    "deploy": "vsce publish --yarn"
+    "deploy": "vsce publish"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "20.x",
     "@types/vscode": "^1.99.0",
-    "@types/yaml": "^1.9.6",
     "@typescript-eslint/eslint-plugin": "^8.31.1",
     "@typescript-eslint/parser": "^8.31.1",
     "@vscode/test-cli": "^0.0.11",

@@ -72,24 +72,38 @@ export async function promptForVariables(
     for (const varDef of variableTypes) {
         const name = varDef['name'];
         const type = varDef['type'];
-        let value: string | undefined = await vscode.window.showInputBox({
-            prompt: `Enter value for variable "${name}" (type: ${type})`,
+        const value: string | undefined = await vscode.window.showInputBox({
+            prompt: `Enter value for variable "${name}" (type: ${type})${required ? '' : ', or leave empty to omit it'}`,
             ignoreFocusOut: true,
+            validateInput: input => validateVariableValue(type, input, required),
         });
-        while (required && value === '') {
-            vscode.window.showErrorMessage(`Variable "${name}" is required.`);
-            value = await vscode.window.showInputBox({
-                prompt: `${name} is required. Enter value for variable "${name}" (type: ${type})`,
-                ignoreFocusOut: true,
-            });
-        }
         if (value === undefined) {
             // Escape cancels the whole prompt sequence; callers must stop.
             return undefined;
         }
+        if (value === '') {
+            // Only optional variables can be empty: leave them out of the query.
+            continue;
+        }
         result[name] = castVariableValue(type, value);
     }
     return result;
+}
+
+/**
+ * Returns an error message for the input box, or undefined when the value is accepted.
+ */
+export function validateVariableValue(type: string, value: string, required: boolean): string | undefined {
+    if (value === '') {
+        return required ? 'This variable is required.' : undefined;
+    }
+    if (type === 'Int' && !/^[+-]?\d+$/.test(value.trim())) {
+        return 'Enter a whole number.';
+    }
+    if (type === 'Float' && (value.trim() === '' || !Number.isFinite(Number(value)))) {
+        return 'Enter a number.';
+    }
+    return undefined;
 }
 
 export function castVariableValue(type: string, value: string): any {
@@ -97,7 +111,7 @@ export function castVariableValue(type: string, value: string): any {
         case 'Int':
             return parseInt(value, 10);
         case 'Float':
-            return parseFloat(value);
+            return Number(value);
         case 'Boolean':
             return value.toLowerCase() === 'true';
         case 'String':

@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as yaml from 'yaml';
 import { YAMLSequence, YamlMap, load } from 'yaml-ast-parser';
 import { findSchemaFiles } from '../common/infrahub';
+import { yamlTooltip } from './infrahubYamlTreeViewProvider';
 
 export class InfrahubSchemaTreeItem extends vscode.TreeItem {
     label: string;
@@ -151,9 +151,7 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
                                     absolutePathToKey,
                                     line,
                                 );
-                                itemNode.tooltip = new vscode.MarkdownString(
-                                    `\`\`\`yaml${yaml.stringify(contents.substring(item.startPosition - 4, item.endPosition).trim())}\n`,
-                                );
+                                itemNode.tooltip = yamlTooltip(contents, item);
                                 itemNode.command = {
                                     command: 'infrahub.editInfrahubYaml',
                                     title: 'Edit schema',

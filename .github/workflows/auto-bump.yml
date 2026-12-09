@@ -84,12 +84,36 @@ jobs:
       # converge here, so everything downstream — and a later move onto the
       # shared `release-prepare` workflow, whose `bump-strategy: manual`
       # accepts exactly this — is identical either way.
+      # The highest changes/* label on the pull requests merged since the
+      # last tag decides the bump; with none, it is a patch release. This is
+      # computed here rather than with version-drafter-action, which only
+      # handles `push` events and returns nothing under workflow_dispatch.
       - name: Calculate next version from PR labels
         id: next
         if: inputs.version == ''
-        uses: patrickjahns/version-drafter-action@v1.3.1
         env:
-          GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }}
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          set -euo pipefail
+          LAST_TAG=$(git describe --tags --abbrev=0 --match 'v*')
+          SINCE=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "${LAST_TAG}")
+          LABELS=$(
+            gh pr list --state merged --base main --limit 500 \
+              --search "merged:>${SINCE}" \
+              --json labels --jq '[.[].labels[].name] | join(" ")'
+          )
+          case " ${LABELS} " in
+            *" changes/major "*) BUMP="major" ;;
+            *" changes/minor "*) BUMP="minor" ;;
+            *) BUMP="patch" ;;
+          esac
+          NEXT=$(
+            LAST="${LAST_TAG#v}" BUMP="${BUMP}" \
+              uv run --no-project --with semver python -c \
+              'import os, semver; print(semver.Version.parse(os.environ["LAST"]).next_version(os.environ["BUMP"]))'
+          )
+          echo "Last release ${LAST_TAG}, merged since ${SINCE}, ${BUMP} bump: ${NEXT}"
+          echo "next-version=${NEXT}" >> "$GITHUB_OUTPUT"
 
       - name: Resolve the version
         id: resolved

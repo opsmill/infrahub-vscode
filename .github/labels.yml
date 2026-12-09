@@ -13,6 +13,15 @@
   color: "f25009"
 
 # ----------------------------------
+# CI
+# ----------------------------------
+# changelog-check.yml skips the news-fragment check for pull requests with
+# this label; auto-bump.yml and Dependabot apply it.
+- name: "ci/skip-changelog"
+  description: "Pull request needs no changelog fragment"
+  color: "f25009"
+
+# ----------------------------------
 # TYPE (default)
 # ----------------------------------
 - name: "type/feature"

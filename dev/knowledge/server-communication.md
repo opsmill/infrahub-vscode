@@ -54,4 +54,4 @@ The status bar item updates every 10 seconds, showing the first configured serve
 
 ## infrahubctl Integration
 
-Some operations (schema check/load, transforms) use `infrahubctl` CLI via terminal execution rather than the SDK. See `common/utilities.ts:executeInfrahubCtl()`.
+Some operations (schema check/load, transforms) use the `infrahubctl` CLI rather than the SDK. `common/utilities.ts:runInfrahubctlInTerminal()` runs it as a VS Code task with a `ProcessExecution`, so no shell parses the arguments. Each run gets its own environment: `INFRAHUB_API_TOKEN`, `INFRAHUB_ADDRESS` and, for servers with `tls_insecure`, `INFRAHUB_TLS_INSECURE=true`, so a changed setting applies to the next command.

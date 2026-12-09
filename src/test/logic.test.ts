@@ -94,15 +94,21 @@ suite('escapeHtml', () => {
 
 suite('Run Transform command line', () => {
 	test('jinja transforms use render', () => {
-		assert.strictEqual(buildTransformCommandArgs('jinja', 'my_template', [], 'main'), 'render my_template --branch "main"');
+		assert.deepStrictEqual(buildTransformCommandArgs('jinja', 'my_template', [], 'main'), ['render', 'my_template', '--branch', 'main']);
 	});
 	test('python transforms use transform', () => {
-		assert.strictEqual(buildTransformCommandArgs('python', 'my_transform', [], 'main'), 'transform my_transform --branch "main"');
+		assert.deepStrictEqual(buildTransformCommandArgs('python', 'my_transform', [], 'main'), ['transform', 'my_transform', '--branch', 'main']);
 	});
 	test('variables go between the name and the branch, in order', () => {
-		assert.strictEqual(
+		assert.deepStrictEqual(
 			buildTransformCommandArgs('python', 'my_transform', ['site=nyc', 'device=router01'], 'feature-1'),
-			'transform my_transform site=nyc device=router01 --branch "feature-1"',
+			['transform', 'my_transform', 'site=nyc', 'device=router01', '--branch', 'feature-1'],
+		);
+	});
+	test('a value with spaces or quotes stays one argument', () => {
+		assert.deepStrictEqual(
+			buildTransformCommandArgs('jinja', 'my_template', ['name=a b "c"'], 'it\'s $(x)'),
+			['render', 'my_template', 'name=a b "c"', '--branch', 'it\'s $(x)'],
 		);
 	});
 	test('an unknown transform type returns undefined', () => {

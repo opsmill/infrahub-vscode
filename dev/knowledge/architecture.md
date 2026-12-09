@@ -75,6 +75,7 @@ API tokens support `${env:VAR_NAME}` syntax for environment variable substitutio
 
 ## Build
 
-Plain TypeScript compilation (`tsc`), no bundler. See [ADR-0001](../adr/0001-plain-tsc-over-bundler.md).
+esbuild bundles the extension. See [ADR-0004](../adr/0004-esbuild-bundle.md).
 - Source: `src/` (TypeScript, strict mode, ES2022 target, Node16 modules)
-- Output: `out/` (JavaScript with source maps)
+- Output: `dist/extension.js` (the bundle VS Code loads) and `dist/webview/` (schema visualizer page files)
+- Tests: `tsc` compiles to `out/`, and the tests run from `out/test/`

@@ -18,7 +18,7 @@ export function getInfrahubFile(folderPath: string): string | undefined {
  */
 export function getInfrahubFolders(): vscode.WorkspaceFolder[] {
     const folders = vscode.workspace.workspaceFolders ?? [];
-    // ponytail: a single folder is always used, as before, so the Schema view works without .infrahub.yml
+    // A single folder is always used, as before, so the Schema view works without .infrahub.yml
     if (folders.length === 1) {
         return [...folders];
     }

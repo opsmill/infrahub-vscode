@@ -71,8 +71,8 @@ export async function executeInfrahubGraphQLQuery(item: InfrahubYamlTreeItem): P
         return;
     }
 
-    // --- Uniqueness key includes server address, branch.name, and item.label ---
-    const panelKey = `${item.label}::${branch.name}::${serverAddress}`;
+    // One panel per query file, branch and server: two folders can have queries with the same name
+    const panelKey = `${item.gqlFilePath}::${branch.name}::${serverAddress}`;
     let panel = gqlResultPanels.get(panelKey);
     if (panel) {
         panel.reveal(vscode.ViewColumn.Two);
@@ -220,7 +220,8 @@ export async function newBranchCommand(serverItem: any, provider: { refresh?: ()
  */
 async function runSchemaActionOnSchemaDirectory(action: 'check' | 'load') {
     if (getInfrahubFolders().length === 0) {
-        throw new Error('No workspace folder found');
+        showInfo(`Schema ${action} cancelled: No folder with an .infrahub.yml file is open.`);
+        return;
     }
     const folder = await pickInfrahubFolder();
     if (!folder) {

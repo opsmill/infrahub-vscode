@@ -1,6 +1,6 @@
 # ADR-0001: Use plain tsc instead of a bundler
 
-**Status:** Accepted
+**Status:** Superseded by [ADR-0004](0004-esbuild-bundle.md)
 **Date:** 2024
 
 ## Context

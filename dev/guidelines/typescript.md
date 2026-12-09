@@ -5,7 +5,7 @@
 - **Strict mode** is enabled - all code must pass strict checks
 - **Target:** ES2022
 - **Module:** Node16
-- **No bundler** - plain `tsc` compilation to `out/`
+- **Bundler:** esbuild builds `dist/extension.js`. `tsc` type-checks and compiles the tests to `out/`
 
 ## Conventions
 

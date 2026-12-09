@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { SchemaVisualizerData } from './schemaTypes';
+import { escapeHtml } from '../common/utilities';
 
 /**
  * Resolves the path to the schema-visualizer webview assets.
@@ -166,8 +167,7 @@ export class SchemaVisualizerPanel {
         // Use a nonce to allow specific scripts to run
         const nonce = getNonce();
 
-        // Serialize schema data for injection
-        const schemaDataJson = JSON.stringify(schemaData);
+        const schemaDataJson = serializeForScript(schemaData);
 
         return `<!DOCTYPE html>
 <html lang="en">
@@ -175,7 +175,7 @@ export class SchemaVisualizerPanel {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data: blob: https:; font-src ${webview.cspSource} data:; connect-src https://api.iconify.design https://api.simplesvg.com https://api.unisvg.com;">
-    <title>Schema Visualizer - ${serverName} (${branchName})</title>
+    <title>Schema Visualizer - ${escapeHtml(serverName)} (${escapeHtml(branchName)})</title>
     <link href="${styleUri}" rel="stylesheet">
     <style>
         html, body {
@@ -238,6 +238,14 @@ export class SchemaVisualizerPanel {
 </body>
 </html>`;
     }
+}
+
+/**
+ * Serializes data as JSON that is safe to embed in an inline <script> element.
+ * Escaping `<` stops text such as `</script>` or `<!--` from ending the script.
+ */
+export function serializeForScript(data: unknown): string {
+    return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
 function getNonce() {

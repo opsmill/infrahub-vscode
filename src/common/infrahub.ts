@@ -3,48 +3,23 @@ import * as fs from 'fs';
 import { parse } from 'graphql';
 import * as path from 'path';
 
-export function searchForConfigSchemaFiles(): { [filePath: string]: any } {
+/**
+ * Returns the paths of all YAML files under the `schemaDirectory` setting.
+ */
+export async function findSchemaFiles(): Promise<string[]> {
     const config = vscode.workspace.getConfiguration('infrahub-vscode');
     const schemaDirectory = config.get<string>('schemaDirectory', 'schemas');
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!workspaceRoot) {
-        return {};
+        return [];
     }
     const schemaDirPath = path.isAbsolute(schemaDirectory)
         ? schemaDirectory
         : path.join(workspaceRoot, schemaDirectory);
-    const results: { [filePath: string]: any } = {};
-    function findYamlFiles(dir: string): string[] {
-        let files: string[] = [];
-        try {
-            const list = fs.readdirSync(dir);
-            for (const file of list) {
-                const fullPath = path.join(dir, file);
-                const stat = fs.statSync(fullPath);
-                if (stat.isDirectory()) {
-                    files = files.concat(findYamlFiles(fullPath));
-                } else if (file.endsWith('.yaml') || file.endsWith('.yml')) {
-                    files.push(fullPath);
-                }
-            }
-        } catch (err) {
-            // Ignore errors for missing directories
-        }
-        return files;
-    }
-    const yamlFiles = findYamlFiles(schemaDirPath);
-    for (const filePath of yamlFiles) {
-        try {
-            const fileContents = fs.readFileSync(filePath, 'utf8');
-            // Use yaml-ast-parser for AST parsing
-            const { load } = require('yaml-ast-parser');
-            const ast = load(fileContents);
-            results[filePath] = ast;
-        } catch (err) {
-            // Ignore parse errors
-        }
-    }
-    return results;
+    const uris = await vscode.workspace.findFiles(
+        new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}'),
+    );
+    return uris.map(uri => uri.fsPath).sort();
 }
 
 export async function openFileAtLocation(filePath: string, lineNumber: number): Promise<void> {
@@ -84,7 +59,6 @@ export async function parseGraphQLQuery(path: string): Promise<{ [key: string]: 
             }
         }
     }
-    console.log(JSON.stringify(foundVars, null, 2));
     return foundVars;
 }
 

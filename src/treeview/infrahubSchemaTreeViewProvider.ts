@@ -1,12 +1,9 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
-// Licensed under the MIT License.
-
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { YAMLSequence, YamlMap } from 'yaml-ast-parser';
-import { searchForConfigSchemaFiles } from '../common/infrahub';
+import { YAMLSequence, YamlMap, load } from 'yaml-ast-parser';
+import { findSchemaFiles } from '../common/infrahub';
 
 export class InfrahubSchemaTreeItem extends vscode.TreeItem {
     label: string;
@@ -74,45 +71,31 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
         }
     }
 
-    private getKeys(): Thenable<InfrahubSchemaTreeItem[]> {
-        return new Promise((resolve) => {
-            try {
-                const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-                if (!workspaceRoot) {
-                    vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
-                    resolve([]);
-                    return;
-                }
-                const items: InfrahubSchemaTreeItem[] = [];
-                const foundFiles = searchForConfigSchemaFiles();
-                console.log('Found schema files:', foundFiles);
-                if (!foundFiles || Object.keys(foundFiles).length === 0) {
-                    console.error('No schema files found. Please check your configuration.');
-                    resolve([]);
-                    return;
-                }
-                for (const filePath in foundFiles) {
-                    const label = path.relative(workspaceRoot, filePath); // Use just the filename as the label
-                    items.push(
-                        new InfrahubSchemaTreeItem(
-                            label,
-                            vscode.TreeItemCollapsibleState.Collapsed,
-                            filePath,
-                        ),
-                    );
-                }
-                resolve(items);
-                return;
-            } catch (e) {
-                console.error('Error in getKeys:', e);
-                resolve([]);
+    private async getKeys(): Promise<InfrahubSchemaTreeItem[]> {
+        try {
+            const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            if (!workspaceRoot) {
+                vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
+                return [];
             }
-        });
+            const foundFiles = await findSchemaFiles();
+            if (foundFiles.length === 0) {
+                console.error('No schema files found. Please check your configuration.');
+                return [];
+            }
+            return foundFiles.map(filePath => new InfrahubSchemaTreeItem(
+                path.relative(workspaceRoot, filePath),
+                vscode.TreeItemCollapsibleState.Collapsed,
+                filePath,
+            ));
+        } catch (e) {
+            console.error('Error in getKeys:', e);
+            return [];
+        }
     }
 
     private getValues(key: string): Thenable<InfrahubSchemaTreeItem[]> {
         return new Promise((resolve) => {
-            const foundFiles = searchForConfigSchemaFiles();
             try {
                 // foundFiles[key] should be the file path for the YAML document
                 const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -122,8 +105,8 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
                     return;
                 }
                 const absolutePathToKey = path.join(workspaceRoot, key);
-                const doc = foundFiles[absolutePathToKey] as YamlMap;
                 const contents = fs.readFileSync(absolutePathToKey, 'utf8');
+                const doc = load(contents) as YamlMap;
 
                 // Iterate over top-level keys, skipping 'version' and 'extensions'
                 const items: InfrahubSchemaTreeItem[] = [];

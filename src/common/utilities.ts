@@ -375,3 +375,14 @@ export function getGraphQLResultHtml(result: any, variables: any): string {
         </html>
     `;
 }
+/**
+ * Rejects with errorMessage if the promise does not settle within ms milliseconds.
+ * The timer is cleared as soon as the promise settles.
+ */
+export function withTimeout<T>(promise: Promise<T>, ms: number, errorMessage: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(errorMessage)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}

@@ -35,6 +35,10 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         new vscode.EventEmitter<InfrahubYamlTreeItem | undefined | void>();
     readonly onDidChangeTreeData: vscode.Event<InfrahubYamlTreeItem | undefined | void> =
         this._onDidChangeTreeData.event;
+
+    dispose(): void {
+        this._onDidChangeTreeData.dispose();
+    }
     private workspaceRoot: string | undefined;
     private infrahubFile: string | undefined;
     private fileWatcher: vscode.FileSystemWatcher | undefined;

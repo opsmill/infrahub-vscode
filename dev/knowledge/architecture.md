@@ -46,7 +46,7 @@ src/
 Commands are registered in `extension.ts` and implemented in `common/commands.ts`. Each command function receives the context it needs (tree items, SDK clients) via closures.
 
 ### Tree View Data Flow
-Tree view providers implement `vscode.TreeDataProvider<T>`. They fetch data from Infrahub servers via `infrahub-sdk` and transform it into `vscode.TreeItem` instances. Auto-refresh runs every 10 seconds.
+Tree view providers implement `vscode.TreeDataProvider<T>`. They fetch data from Infrahub servers via `infrahub-sdk` and transform it into `vscode.TreeItem` instances. Auto-refresh of the server tree runs every 10 seconds while the view is visible.
 
 ### Language Features
 `YamlDefinitionProvider` and `YamlDocumentSymbolProvider` implement VSCode language provider interfaces. They parse YAML files to provide go-to-definition and document outline features for schema references.

@@ -69,7 +69,7 @@
               "tls_insecure": {
                 "type": "boolean",
                 "default": false,
-                "description": "Disable TLS certificate verification. Not recommended for production use."
+                "description": "Disable TLS certificate verification for this server only, in the extension and in the infrahubctl terminal for this server. Not recommended for production use."
               }
             },
             "required": [

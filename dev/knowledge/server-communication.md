@@ -27,7 +27,7 @@ API tokens support `${env:VAR_NAME}` syntax. The extension resolves these at run
 
 ### TLS Configuration
 
-When `tls_insecure: true`, the extension sets `NODE_TLS_REJECT_UNAUTHORIZED=0`. This is global to the Node.js process. See `src/extension.ts` for the TLS setup logic.
+When `tls_insecure: true`, the extension passes `tls: { rejectUnauthorized: false }` to the `InfrahubClient` for that server only, and sets `INFRAHUB_TLS_INSECURE=true` in the environment of that server's infrahubctl terminal. Certificate checks stay on for other servers and for other extensions in the extension host.
 
 ## Client Creation
 

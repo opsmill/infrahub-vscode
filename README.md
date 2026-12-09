@@ -30,6 +30,7 @@ The Infrahub VSCode Extension streamlines infrastructure-as-code development by 
 - **Infrahub Servers View**: Browse connected servers and their branches
 - **Infrahub YAML View**: Navigate `.infrahub.yml` file structure with a hierarchical tree
 - Quick actions available directly from tree view context menus
+- Workspaces with several folders: each folder with an `.infrahub.yml` file is listed as its own item in the Infrahub YAML and Infrahub Schema views
 
 ### 📝 YAML Intelligence
 

@@ -4,35 +4,66 @@ import { parse } from 'graphql';
 import * as path from 'path';
 
 /**
- * Returns the absolute path of the `schemaDirectory` setting, or undefined when a relative
- * path is set and no workspace folder is open.
+ * Returns the `.infrahub.yml` or `.infrahub.yaml` file at the root of the folder, or undefined.
  */
-export function getSchemaDirectoryPath(): string | undefined {
-    const schemaDirectory = vscode.workspace.getConfiguration('infrahub-vscode').get<string>('schemaDirectory', 'schemas');
+export function getInfrahubFile(folderPath: string): string | undefined {
+    return ['.infrahub.yml', '.infrahub.yaml']
+        .map(name => path.join(folderPath, name))
+        .find(file => fs.existsSync(file));
+}
+
+/**
+ * Returns the workspace folders the extension works on: the only folder of a single-folder
+ * workspace, or else every folder that has an `.infrahub.yml` or `.infrahub.yaml` file at its root.
+ */
+export function getInfrahubFolders(): vscode.WorkspaceFolder[] {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    // ponytail: a single folder is always used, as before, so the Schema view works without .infrahub.yml
+    if (folders.length === 1) {
+        return [...folders];
+    }
+    return folders.filter(folder => getInfrahubFile(folder.uri.fsPath) !== undefined);
+}
+
+/**
+ * Returns the absolute path of the folder's `schemaDirectory` setting. Without a folder, returns the
+ * setting only when it is an absolute path.
+ */
+export function getSchemaDirectoryPath(folder?: vscode.WorkspaceFolder): string | undefined {
+    const schemaDirectory = vscode.workspace.getConfiguration('infrahub-vscode', folder?.uri).get<string>('schemaDirectory', 'schemas');
     if (path.isAbsolute(schemaDirectory)) {
         return schemaDirectory;
     }
-    const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    return workspaceRoot ? path.join(workspaceRoot, schemaDirectory) : undefined;
+    return folder ? path.join(folder.uri.fsPath, schemaDirectory) : undefined;
 }
 
 /**
- * Returns true when the file is a YAML file under the `schemaDirectory` setting.
+ * Returns the schema directory of every Infrahub folder, or the absolute `schemaDirectory`
+ * setting when no folder is open.
+ */
+export function getSchemaDirectoryPaths(): string[] {
+    const folders = getInfrahubFolders();
+    const paths = folders.length > 0 ? folders.map(folder => getSchemaDirectoryPath(folder)) : [getSchemaDirectoryPath()];
+    return paths.filter((p): p is string => p !== undefined);
+}
+
+/**
+ * Returns true when the file is a YAML file under the `schemaDirectory` of an Infrahub folder.
  */
 export function isInSchemaDirectory(filePath: string): boolean {
-    const schemaDirPath = getSchemaDirectoryPath();
-    if (!schemaDirPath || !/\.ya?ml$/i.test(filePath)) {
+    if (!/\.ya?ml$/i.test(filePath)) {
         return false;
     }
-    const relative = path.relative(schemaDirPath, filePath);
-    return relative !== '' && relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative);
+    return getSchemaDirectoryPaths().some(schemaDirPath => {
+        const relative = path.relative(schemaDirPath, filePath);
+        return relative !== '' && relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative);
+    });
 }
 
 /**
- * Returns the paths of all YAML files under the `schemaDirectory` setting.
+ * Returns the paths of all YAML files under the schema directory.
  */
-export async function findSchemaFiles(): Promise<string[]> {
-    const schemaDirPath = getSchemaDirectoryPath();
+export async function findSchemaFiles(schemaDirPath: string | undefined): Promise<string[]> {
     if (!schemaDirPath) {
         return [];
     }
@@ -40,6 +71,22 @@ export async function findSchemaFiles(): Promise<string[]> {
         new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}'),
     );
     return uris.map(uri => uri.fsPath).sort();
+}
+
+/**
+ * Returns the Infrahub folder a command runs on: the only one, or the one the user picks when
+ * there are several. Returns undefined when there is none or the user cancels.
+ */
+export async function pickInfrahubFolder(): Promise<vscode.WorkspaceFolder | undefined> {
+    const folders = getInfrahubFolders();
+    if (folders.length <= 1) {
+        return folders[0];
+    }
+    const picked = await vscode.window.showQuickPick(
+        folders.map(folder => ({ label: folder.name, description: folder.uri.fsPath, folder })),
+        { placeHolder: 'Select the workspace folder', ignoreFocusOut: true },
+    );
+    return picked?.folder;
 }
 
 export async function openFileAtLocation(filePath: string, lineNumber: number): Promise<void> {

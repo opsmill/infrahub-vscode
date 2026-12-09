@@ -2,13 +2,15 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { YAMLSequence, YamlMap, load } from 'yaml-ast-parser';
-import { findSchemaFiles, getSchemaDirectoryPath } from '../common/infrahub';
+import { findSchemaFiles, getInfrahubFolders, getSchemaDirectoryPath, getSchemaDirectoryPaths } from '../common/infrahub';
 import { yamlTooltip } from './infrahubYamlTreeViewProvider';
 
 export class InfrahubSchemaTreeItem extends vscode.TreeItem {
     label: string;
     filePath?: string = undefined;
     lineNumber?: number = undefined;
+    /** Set on the top-level item of a folder, when several folders are listed. */
+    folder?: vscode.WorkspaceFolder = undefined;
 
     constructor(
         label: string,
@@ -24,43 +26,52 @@ export class InfrahubSchemaTreeItem extends vscode.TreeItem {
 }
 
 export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubSchemaTreeItem> {
-    private schemaWatcher: vscode.FileSystemWatcher | undefined;
-    private configListener: vscode.Disposable;
+    private schemaWatchers: vscode.FileSystemWatcher[] = [];
+    private listeners: vscode.Disposable[];
     private _onDidChangeTreeData: vscode.EventEmitter<InfrahubSchemaTreeItem | undefined | void> =
         new vscode.EventEmitter<InfrahubSchemaTreeItem | undefined | void>();
     readonly onDidChangeTreeData: vscode.Event<InfrahubSchemaTreeItem | undefined | void> =
         this._onDidChangeTreeData.event;
 
     dispose(): void {
-        this.schemaWatcher?.dispose();
-        this.configListener.dispose();
+        this.schemaWatchers.forEach(w => w.dispose());
+        this.listeners.forEach(l => l.dispose());
         this._onDidChangeTreeData.dispose();
     }
 
     constructor() {
-        this.watchSchemaDirectory();
-        this.configListener = vscode.workspace.onDidChangeConfiguration(e => {
-            if (e.affectsConfiguration('infrahub-vscode.schemaDirectory')) {
-                this.watchSchemaDirectory();
-                this.refresh();
-            }
-        });
+        this.watchSchemaDirectories();
+        const onFoldersChanged = () => {
+            this.watchSchemaDirectories();
+            this.refresh();
+        };
+        // A folder becomes an Infrahub folder when its .infrahub.yml is created, and stops being one when it is deleted
+        const infrahubFileWatcher = vscode.workspace.createFileSystemWatcher('**/{.infrahub.yml,.infrahub.yaml}', false, true, false);
+        infrahubFileWatcher.onDidCreate(onFoldersChanged);
+        infrahubFileWatcher.onDidDelete(onFoldersChanged);
+        this.listeners = [
+            infrahubFileWatcher,
+            vscode.workspace.onDidChangeWorkspaceFolders(onFoldersChanged),
+            vscode.workspace.onDidChangeConfiguration(e => {
+                if (e.affectsConfiguration('infrahub-vscode.schemaDirectory')) {
+                    onFoldersChanged();
+                }
+            }),
+        ];
     }
 
-    /** (Re)creates the file watcher for the folder in the `schemaDirectory` setting. */
-    private watchSchemaDirectory(): void {
-        this.schemaWatcher?.dispose();
-        this.schemaWatcher = undefined;
-        const schemaDirPath = getSchemaDirectoryPath();
-        if (!schemaDirPath) {
-            return;
-        }
-        this.schemaWatcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}')
-        );
-        this.schemaWatcher.onDidChange(() => this.refresh());
-        this.schemaWatcher.onDidCreate(() => this.refresh());
-        this.schemaWatcher.onDidDelete(() => this.refresh());
+    /** (Re)creates a file watcher for the schema directory of every Infrahub folder. */
+    private watchSchemaDirectories(): void {
+        this.schemaWatchers.forEach(w => w.dispose());
+        this.schemaWatchers = getSchemaDirectoryPaths().map(schemaDirPath => {
+            const watcher = vscode.workspace.createFileSystemWatcher(
+                new vscode.RelativePattern(vscode.Uri.file(schemaDirPath), '**/*.{yml,yaml}')
+            );
+            watcher.onDidChange(() => this.refresh());
+            watcher.onDidCreate(() => this.refresh());
+            watcher.onDidDelete(() => this.refresh());
+            return watcher;
+        });
     }
 
     refresh(): void {
@@ -71,50 +82,55 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
         return element;
     }
 
-    getChildren(element?: InfrahubSchemaTreeItem): Thenable<InfrahubSchemaTreeItem[]> {
-        if (!element) {
-            // Top-level: show keys from schema file
-            return this.getKeys();
-        } else {
-            // For each key, show its values as children
-            return this.getValues(element.label);
+    async getChildren(element?: InfrahubSchemaTreeItem): Promise<InfrahubSchemaTreeItem[]> {
+        if (element?.folder) {
+            return this.getFiles(element.folder);
         }
+        if (element) {
+            return element.filePath ? this.getValues(element.filePath) : [];
+        }
+        const folders = getInfrahubFolders();
+        if (folders.length === 0) {
+            vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
+            return [];
+        }
+        if (folders.length === 1) {
+            return this.getFiles(folders[0]);
+        }
+        // Several folders: one top-level item per folder. Check and load on it run on its schema directory.
+        return folders.map(folder => {
+            const item = new InfrahubSchemaTreeItem(
+                folder.name,
+                vscode.TreeItemCollapsibleState.Expanded,
+                getSchemaDirectoryPath(folder),
+            );
+            item.folder = folder;
+            item.tooltip = folder.uri.fsPath;
+            return item;
+        });
     }
 
-    private async getKeys(): Promise<InfrahubSchemaTreeItem[]> {
+    private async getFiles(folder: vscode.WorkspaceFolder): Promise<InfrahubSchemaTreeItem[]> {
         try {
-            const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            if (!workspaceRoot) {
-                vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
-                return [];
-            }
-            const foundFiles = await findSchemaFiles();
+            const foundFiles = await findSchemaFiles(getSchemaDirectoryPath(folder));
             if (foundFiles.length === 0) {
                 console.error('No schema files found. Please check your configuration.');
                 return [];
             }
             return foundFiles.map(filePath => new InfrahubSchemaTreeItem(
-                path.relative(workspaceRoot, filePath),
+                path.relative(folder.uri.fsPath, filePath),
                 vscode.TreeItemCollapsibleState.Collapsed,
                 filePath,
             ));
         } catch (e) {
-            console.error('Error in getKeys:', e);
+            console.error('Error in getFiles:', e);
             return [];
         }
     }
 
-    private getValues(key: string): Thenable<InfrahubSchemaTreeItem[]> {
+    private getValues(absolutePathToKey: string): Thenable<InfrahubSchemaTreeItem[]> {
         return new Promise((resolve) => {
             try {
-                // foundFiles[key] should be the file path for the YAML document
-                const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-                if (!workspaceRoot) {
-                    vscode.window.showWarningMessage('Please open a folder or workspace in VS Code.');
-                    resolve([]);
-                    return;
-                }
-                const absolutePathToKey = path.join(workspaceRoot, key);
                 const contents = fs.readFileSync(absolutePathToKey, 'utf8');
                 const doc = load(contents) as YamlMap;
 
@@ -122,7 +138,7 @@ export class InfrahubSchemaProvider implements vscode.TreeDataProvider<InfrahubS
                 const items: InfrahubSchemaTreeItem[] = [];
 
                 if (!doc) {
-                    console.error(`No document found for key: ${key}`);
+                    console.error(`No document found in: ${absolutePathToKey}`);
                     resolve([]);
                     return;
                 }

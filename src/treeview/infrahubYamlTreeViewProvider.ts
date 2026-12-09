@@ -1,9 +1,8 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { fileExists } from '../common/utilities';
 import * as path from 'path';
 import { load, YAMLMapping, YAMLSequence, YAMLNode, YamlMap } from 'yaml-ast-parser';
-import { parseGraphQLQuery } from '../common/infrahub';
+import { getInfrahubFile, getInfrahubFolders, parseGraphQLQuery } from '../common/infrahub';
 
 /**
  * Builds a tooltip that shows a YAML node as it is written in the file, from the
@@ -25,6 +24,8 @@ export class InfrahubYamlTreeItem extends vscode.TreeItem {
     gqlInfo?: { [key: string]: any } = undefined;
     transformation?: { [key: string]: any } = undefined;
     transform_type?: string = undefined;
+    /** Set on the top-level item of a folder, when several folders are listed. */
+    folder?: vscode.WorkspaceFolder = undefined;
 
     constructor(
         label: string,
@@ -48,46 +49,19 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
     dispose(): void {
         this._onDidChangeTreeData.dispose();
     }
-    private workspaceRoot: string | undefined;
-    private infrahubFile: string | undefined;
 
     constructor(context: vscode.ExtensionContext) {
         console.log('Infrahub: Initializing Infrahub YAML Tree View Provider');
-        this.workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-        if (this.workspaceRoot) {
-            this.initInfrahubFileWatcher(context);
-        }
-    }
-
-    /**
-     * Watches both file names for the whole session, so the view follows the file
-     * when it is created, changed or deleted, even if it did not exist at start.
-     */
-    private initInfrahubFileWatcher(context: vscode.ExtensionContext) {
-        const onEvent = async () => {
-            await this.updateInfrahubFile();
-            this.refresh();
-        };
-        const watcher = vscode.workspace.createFileSystemWatcher(
-            new vscode.RelativePattern(this.workspaceRoot!, '{.infrahub.yml,.infrahub.yaml}'),
+        // The view reads the files on each refresh, so it follows .infrahub.yml files and
+        // workspace folders that are created, changed, added or removed.
+        const watcher = vscode.workspace.createFileSystemWatcher('**/{.infrahub.yml,.infrahub.yaml}');
+        watcher.onDidCreate(() => this.refresh());
+        watcher.onDidChange(() => this.refresh());
+        watcher.onDidDelete(() => this.refresh());
+        context.subscriptions.push(
+            watcher,
+            vscode.workspace.onDidChangeWorkspaceFolders(() => this.refresh()),
         );
-        watcher.onDidCreate(onEvent);
-        watcher.onDidChange(onEvent);
-        watcher.onDidDelete(onEvent);
-        context.subscriptions.push(watcher);
-        onEvent();
-    }
-
-    private async updateInfrahubFile() {
-        const ymlPath = path.join(this.workspaceRoot!, '.infrahub.yml');
-        const yamlPath = path.join(this.workspaceRoot!, '.infrahub.yaml');
-        if (await fileExists(vscode.Uri.file(ymlPath))) {
-            this.infrahubFile = ymlPath;
-        } else if (await fileExists(vscode.Uri.file(yamlPath))) {
-            this.infrahubFile = yamlPath;
-        } else {
-            this.infrahubFile = undefined;
-        }
     }
 
     refresh(): void {
@@ -99,39 +73,33 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
     }
 
     async getChildren(element?: InfrahubYamlTreeItem): Promise<InfrahubYamlTreeItem[]> {
-        if (!this.workspaceRoot || !this.infrahubFile) {
-            return [];
+        if (element?.folder) {
+            return element.filePath ? this.getKeys(element.filePath) : [];
         }
-        if (!element) {
-            // Top-level: show keys from .infrahub.yml
-            return await this.getKeys();
-        } else {
+        if (element) {
             // For each key, show its values as children
-            return await this.getValues(element.label);
+            return element.filePath ? this.getValues(element.label, element.filePath) : [];
         }
+        const folders = getInfrahubFolders().flatMap(folder => {
+            const infrahubFile = getInfrahubFile(folder.uri.fsPath);
+            return infrahubFile ? [{ folder, infrahubFile }] : [];
+        });
+        if (folders.length === 1) {
+            // Top-level: show keys from .infrahub.yml
+            return this.getKeys(folders[0].infrahubFile);
+        }
+        // Several folders: one top-level item per folder, which opens its .infrahub.yml
+        return folders.map(({ folder, infrahubFile }) => {
+            const item = new InfrahubYamlTreeItem(folder.name, vscode.TreeItemCollapsibleState.Expanded, infrahubFile, 0);
+            item.folder = folder;
+            item.tooltip = folder.uri.fsPath;
+            return item;
+        });
     }
 
-    private async getKeys(): Promise<InfrahubYamlTreeItem[]> {
-        if (!this.infrahubFile) {
-            return [
-                new InfrahubYamlTreeItem(
-                    '❌ Could not find .infrahub.yml/yaml file ❌',
-                    vscode.TreeItemCollapsibleState.None,
-                ),
-            ];
-        }
+    private async getKeys(infrahubFile: string): Promise<InfrahubYamlTreeItem[]> {
         try {
-            await fs.promises.access(this.infrahubFile, fs.constants.F_OK);
-        } catch {
-            return [
-                new InfrahubYamlTreeItem(
-                    '❌ Could not find .infrahub.yml/yaml file ❌',
-                    vscode.TreeItemCollapsibleState.None,
-                ),
-            ];
-        }
-        try {
-            const fileContents = await fs.promises.readFile(this.infrahubFile, 'utf8');
+            const fileContents = await fs.promises.readFile(infrahubFile, 'utf8');
             const ast = load(fileContents);
             if (ast && ast.kind === 2 /* MAP */) {
                 const rootMap = ast as YamlMap;
@@ -142,7 +110,7 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
                     const treeItem = new InfrahubYamlTreeItem(
                         key,
                         vscode.TreeItemCollapsibleState.Collapsed,
-                        this.infrahubFile,
+                        infrahubFile,
                         line,
                     );
                     treeItem.command = {
@@ -160,20 +128,10 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         return [];
     }
 
-    private async getValues(key: string): Promise<InfrahubYamlTreeItem[]> {
+    private async getValues(key: string, infrahubFile: string): Promise<InfrahubYamlTreeItem[]> {
         console.log(`Infrahub: Getting values for key: ${key}`);
-        if (!this.infrahubFile) {
-            return [];
-        }
-        
         try {
-            await fs.promises.access(this.infrahubFile, fs.constants.F_OK);
-        } catch {
-            return [];
-        }
-        
-        try {
-            const fileContents = await fs.promises.readFile(this.infrahubFile, 'utf8');
+            const fileContents = await fs.promises.readFile(infrahubFile, 'utf8');
             const ast = load(fileContents);
 
             if (!ast || ast.kind !== 2 /* MAP */) {
@@ -189,7 +147,7 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
 
             const seq = mapping.value as YAMLSequence;
             const items = await Promise.all(seq.items.map(async (item: YAMLNode) => {
-                return this.createTreeItemFromYamlNode(item, key, fileContents, ast);
+                return this.createTreeItemFromYamlNode(item, key, fileContents, ast, infrahubFile);
             }));
             
             return items;
@@ -206,7 +164,8 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         item: YAMLNode, 
         key: string, 
         fileContents: string, 
-        ast: any
+        ast: any,
+        infrahubFile: string
     ): Promise<InfrahubYamlTreeItem> {
         const line = fileContents.substring(0, item.startPosition).split('\n').length;
         const { label, file_path } = this.extractBasicProperties(item);
@@ -214,7 +173,7 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
         const itemNode = new InfrahubYamlTreeItem(
             label,
             vscode.TreeItemCollapsibleState.None,
-            this.infrahubFile,
+            infrahubFile,
             line,
         );
 
@@ -294,7 +253,8 @@ export class infrahubTreeViewProvider implements vscode.TreeDataProvider<Infrahu
             return;
         }
 
-        const absolutePath = path.join(this.workspaceRoot || '', file_path);
+        // file_path is relative to the folder that holds .infrahub.yml
+        const absolutePath = path.join(path.dirname(itemNode.filePath!), file_path);
         itemNode.gqlFilePath = absolutePath;
         try {
             itemNode.gqlInfo = await parseGraphQLQuery(absolutePath);

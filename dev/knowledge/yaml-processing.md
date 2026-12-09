@@ -3,7 +3,7 @@
 ## Overview
 
 The extension processes YAML in several contexts:
-1. **Schema files** - Files in `schemas/` or `models/` directories
+1. **Schema files** - YAML files under the `schemaDirectory` setting (default `schemas/`) of each Infrahub folder
 2. **Infrahub config** - `.infrahub.yml` / `.infrahub.yaml` project config
 3. **Language features** - Go-to-definition and document outline
 
@@ -17,33 +17,29 @@ Used when line number information is needed (e.g., tree view items that link bac
 
 See [ADR-0003](../adr/0003-yaml-ast-parser.md) for why both libraries are used.
 
+## Infrahub Folders
+
+`common/infrahub.ts:getInfrahubFolders()` returns the workspace folders the extension works on:
+- In a workspace with one folder, that folder, with or without `.infrahub.yml`.
+- In a workspace with several folders, every folder with `.infrahub.yml` or `.infrahub.yaml` at its root (`getInfrahubFile()`).
+
+The Infrahub YAML and Infrahub Schema views show one top-level item per folder when there are several, and no folder level otherwise. Both views refresh on `onDidChangeWorkspaceFolders` and when an `.infrahub.yml` file is created or deleted. Commands that need a folder, such as Check All Schema Files, call `pickInfrahubFolder()`, which asks only when there are several. infrahubctl runs with the folder as its working directory.
+
 ## Schema Validation
 
-The extension registers YAML validation rules in `package.json`:
-
-```json
-"yamlValidation": [{
-  "fileMatch": ["models/**/*.yml", "models/**/*.yaml", "schemas/**/*.yml", "schemas/**/*.yaml"],
-  "url": "https://schema.infrahub.app/infrahub/schema/latest.json"
-}]
-```
-
-This works with the `redhat.vscode-yaml` extension (declared as an `extensionDependency`) to provide inline validation.
-
-The `fileMatch` patterns are static: `contributes` in `package.json` cannot read settings, so they do not follow `infrahub-vscode.schemaDirectory`. Users with another schema directory add it to the `yaml.schemas` setting (documented in `docs/docs/reference/commands-settings.mdx`).
+`extension.ts:registerSchemaValidation()` registers a schema contributor with the `redhat.vscode-yaml` extension (declared as an `extensionDependency`). The contributor returns `https://schema.infrahub.app/infrahub/schema/latest.json` for a file when `isInSchemaDirectory()` is true, that is, when the file is a YAML file under the `schemaDirectory` of an Infrahub folder. The setting is read for each file, so a change applies without a reload, and no `yaml.schemas` setting is written. `package.json` has no `yamlValidation` patterns.
 
 ## Schema File Discovery
 
-`common/infrahub.ts:findSchemaFiles()` discovers schema files:
-1. Reads `schemaDirectory` setting
-2. Finds `*.yml` and `*.yaml` files in that directory with `vscode.workspace.findFiles`
-3. Returns file paths for schema operations
+`schemaDirectory` is a resource-scoped setting, so each folder can have its own value. `getSchemaDirectoryPath(folder)` reads it with `getConfiguration('infrahub-vscode', folder.uri)` and resolves a relative path against the folder.
+
+`common/infrahub.ts:findSchemaFiles(schemaDirPath)` finds the `*.yml` and `*.yaml` files in a schema directory with `vscode.workspace.findFiles`.
 
 ## Go-to-Definition
 
 `YamlDefinitionProvider.ts` provides go-to-definition for schema references:
 1. Extracts the word under cursor
-2. Searches all schema files for matching node/generic definitions
+2. Searches the schema files of the folder that contains the open file for matching node/generic definitions
 3. Returns location of the definition
 
 ## Document Symbols

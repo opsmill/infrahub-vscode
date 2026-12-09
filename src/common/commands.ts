@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { InfrahubYamlTreeItem } from '../treeview/infrahubYamlTreeViewProvider';
-import { promptForVariables } from '../common/infrahub';
+import { promptForVariables, getInfrahubFolders, getSchemaDirectoryPath, pickInfrahubFolder } from '../common/infrahub';
 import type { InfrahubClient } from 'infrahub-sdk';
 import { showError, showInfo, showConfirm, promptBranchAndRunInfrahubctl, getBranchPrompt, getServerPrompt, getGraphQLResultHtml, runInfrahubctlInTerminal, checkInfrahubctlBeforeCommand } from '../common/utilities';
 import { SchemaVisualizerPanel } from '../webview/SchemaVisualizerPanel';
@@ -219,12 +219,15 @@ export async function newBranchCommand(serverItem: any, provider: { refresh?: ()
  * infrahubctl reads every schema file in the directory, including subfolders.
  */
 async function runSchemaActionOnSchemaDirectory(action: 'check' | 'load') {
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0].uri.fsPath;
-    if (!workspaceFolder) {
+    if (getInfrahubFolders().length === 0) {
         throw new Error('No workspace folder found');
     }
-    const schemaDirectory = vscode.workspace.getConfiguration('infrahub-vscode').get<string>('schemaDirectory', 'schemas');
-    const schemaDirPath = path.resolve(workspaceFolder, schemaDirectory);
+    const folder = await pickInfrahubFolder();
+    if (!folder) {
+        showInfo(`Schema ${action} cancelled: No folder selected.`);
+        return;
+    }
+    const schemaDirPath = getSchemaDirectoryPath(folder)!;
     let hasSchemaFiles = false;
     try {
         hasSchemaFiles = fs.readdirSync(schemaDirPath, { recursive: true })
@@ -233,10 +236,10 @@ async function runSchemaActionOnSchemaDirectory(action: 'check' | 'load') {
         // Missing or unreadable directory: treated as no schema files
     }
     if (!hasSchemaFiles) {
-        showInfo(`No schema files found in "${schemaDirectory}".`);
+        showInfo(`No schema files found in "${path.relative(folder.uri.fsPath, schemaDirPath) || schemaDirPath}".`);
         return;
     }
-    await promptBranchAndRunInfrahubctl(action, schemaDirPath);
+    await promptBranchAndRunInfrahubctl(action, schemaDirPath, folder.uri.fsPath);
 }
 
 /**
@@ -265,6 +268,11 @@ export async function loadAllSchemaFiles() {
     await runSchemaActionOnSchemaDirectory('load');
 }
 
+/** Returns the path of the workspace folder that contains the file, or undefined. */
+function folderPathOf(filePath: string): string | undefined {
+    return vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath))?.uri.fsPath;
+}
+
 /**
  * Runs infrahubctl schema check on a specific file.
  */
@@ -276,7 +284,7 @@ export async function checkSchemaFile(filePath: string) {
         return;
     }
 
-    await promptBranchAndRunInfrahubctl('check', filePath);
+    await promptBranchAndRunInfrahubctl('check', filePath, folderPathOf(filePath));
 }
 
 /**
@@ -290,7 +298,7 @@ export async function loadSchemaFile(filePath: string) {
         return;
     }
 
-    await promptBranchAndRunInfrahubctl('load', filePath);
+    await promptBranchAndRunInfrahubctl('load', filePath, folderPathOf(filePath));
 }
 
 /**
@@ -377,10 +385,12 @@ export async function runTransformCommand(item: InfrahubYamlTreeItem): Promise<v
         ? `Rendering jinja transform: ${transformationName}`
         : `Running python transform: ${transformationName}`;
 
+    // infrahubctl reads .infrahub.yml from its working directory
     await runInfrahubctlInTerminal(
         commandArgs,
         actionDescription,
-        branchResult
+        branchResult,
+        item.filePath ? path.dirname(item.filePath) : undefined
     );
 }
 

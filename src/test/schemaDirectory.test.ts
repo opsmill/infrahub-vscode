@@ -33,7 +33,7 @@ suite('schemaDirectory setting', () => {
 
 	test('the Schema view watches the new folder and refreshes when the setting changes', async () => {
 		const provider = new InfrahubSchemaProvider();
-		const watcher = () => (provider as unknown as { schemaWatcher: vscode.FileSystemWatcher }).schemaWatcher;
+		const watcher = () => (provider as unknown as { schemaWatchers: vscode.FileSystemWatcher[] }).schemaWatchers[0];
 		try {
 			const before = watcher();
 			let fired = 0;
